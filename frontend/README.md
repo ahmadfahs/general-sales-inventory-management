@@ -1,75 +1,83 @@
-# React + TypeScript + Vite
+# Frontend Setup Guide
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This guide explains how to install and run the frontend of the General Sales & Inventory Management System on your local machine.
 
-Currently, two official plugins are available:
+## 1. Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Before starting, make sure you have installed:
 
-## React Compiler
+- [Node.js](https://nodejs.org/) (LTS version recommended)
+- npm (included with Node.js)
+- [Git](https://git-scm.com/)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Check your installations:
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+node -v
+npm -v
+git --version
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## 2. Clone the Repository
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+If you haven't cloned the project yet:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+git clone https://github.com/fahsahmad48-del/general-sales-inventory-management.git
 ```
+
+Navigate to the frontend directory:
+
+```bash
+cd general-sales-inventory-management/frontend
+```
+
+## 3. Install Dependencies
+
+Install the required packages:
+
+```bash
+npm install
+```
+
+## 4. Run the Development Server
+
+Start the frontend application:
+
+```bash
+npm run dev
+```
+
+Vite will display a local URL, usually:
+
+```text
+http://localhost:5173
+```
+
+Open that URL in your browser.
+
+## 5. Available Commands
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Build the production version |
+| `npm run preview` | Preview the production build |
+| `npm run lint` | Run ESLint checks |
+
+## 6. Important Notes
+
+- Run all frontend commands from the `frontend` directory.
+- Do not upload your local `.env` file or private credentials to GitHub.
+- If dependencies change, run `npm install` again.
+- The backend Laravel server must also be running when frontend features require API communication.
+
+## Troubleshooting
+
+If you encounter dependency-related issues, try:
+
+```bash
+npm install
+```
+
+If the development server is already using port `5173`, Vite may automatically choose another available port.
