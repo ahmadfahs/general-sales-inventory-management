@@ -6,6 +6,36 @@ import './App.css'
 
 function App() {
   const [count, setCount] = useState(0)
+  const [apiMessage, setApiMessage] = useState('')
+  const [apiLoading, setApiLoading] = useState(false)
+
+  async function checkApi() {
+    setApiLoading(true)
+    setApiMessage('')
+
+    try {
+      const response = await fetch('/api/health', {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(10000),
+      })
+
+      if (!response.ok) {
+        throw new Error(`Request failed: HTTP ${response.status}`)
+      }
+
+      const data = await response.json()
+
+      if (typeof data?.message !== 'string') {
+        throw new Error('The API returned an unexpected response.')
+      }
+
+      setApiMessage(data.message)
+    } catch {
+      setApiMessage('Could not connect to the API. Check that Laravel is running.')
+    } finally {
+      setApiLoading(false)
+    }
+  }
 
   return (
     <>
@@ -28,6 +58,15 @@ function App() {
         >
           Count is {count}
         </button>
+        <button
+          type="button"
+          onClick={checkApi}
+          disabled={apiLoading}
+        >
+          {apiLoading ? 'Checking…' : 'Check API connection'}
+        </button>
+
+        <p role="status">{apiMessage}</p>
       </section>
 
       <div className="ticks"></div>
