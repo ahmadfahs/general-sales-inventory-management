@@ -1,0 +1,94 @@
+/* Scoped styling until the shared shell provides the team's Tailwind setup. */
+.categories-page {
+  padding: 1.5rem;
+  text-align: left;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.categories-page h1 {
+  margin: 0 0 0.75rem;
+  font-size: 2rem;
+  letter-spacing: normal;
+}
+
+.categories-page h2 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.categories-page .category-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 32rem;
+  margin-bottom: 2rem;
+}
+
+.categories-page input,
+.categories-page button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.375rem;
+}
+
+.categories-page input {
+  min-width: 0;
+}
+
+.categories-page button {
+  cursor: pointer;
+}
+
+.categories-page button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.categories-page input:focus-visible,
+.categories-page button:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+
+.categories-page .category-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.categories-page table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.categories-page th,
+.categories-page td {
+  text-align: left;
+  padding: 0.75rem;
+  border-bottom: 1px solid currentColor;
+  overflow-wrap: anywhere;
+}
+
+.categories-page .category-error {
+  color: #b91c1c;
+}
+
+.categories-page .category-success {
+  min-height: 1.5em;
+  color: #166534;
+}
+
+.categories-page .category-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-color-scheme: dark) {
+  .categories-page .category-error { color: #fca5a5; }
+  .categories-page .category-success { color: #86efac; }
+}
