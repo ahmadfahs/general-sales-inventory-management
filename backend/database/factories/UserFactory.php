@@ -33,6 +33,22 @@ class UserFactory extends Factory
         ];
     }
 
+    // Test helper: User::factory()->owner()->create() makes a Store Owner.
+    public function owner(): static
+        {
+            return $this->state(fn (array $attributes) => [
+                'is_owner' => true,
+            ]);
+        }
+
+        // Test helper: User::factory()->disabled()->create() makes a disabled account.
+    public function disabled(): static
+        {
+            return $this->state(fn (array $attributes) => [
+                'is_active' => false,
+            ]);
+        }
+
     /**
      * Indicate that the model's email address should be unverified.
      */
