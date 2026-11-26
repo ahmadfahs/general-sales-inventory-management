@@ -28,3 +28,11 @@ export interface ApiError {
   message: string
   fieldErrors: FieldErrors
 }
+
+// What we send to POST /api/users to create an employee.
+export interface CreateEmployeePayload {
+  name: string
+  email: string
+  password: string
+  password_confirmation: string
+}
