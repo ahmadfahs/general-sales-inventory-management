@@ -1,15 +1,14 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Request;
+use App\Http\Controllers\Api\Auth\OwnerSetupController;
 
 Route::get('/health', function () {
     return response()->json([
         'message' => 'Laravel API is connected.',
     ]);
 });
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\Auth\OwnerSetupController;
 
 
 Route::get('/user', function (Request $request) {
