@@ -28,3 +28,12 @@ export interface ApiError {
   message: string
   fieldErrors: FieldErrors
 }
+
+// What we send to POST /api/users to create an employee.
+// There is no role field: the PRD and TDD have no roles in the MVP.
+export interface CreateEmployeePayload {
+  name: string
+  email: string
+  password: string
+  password_confirmation: string
+}
