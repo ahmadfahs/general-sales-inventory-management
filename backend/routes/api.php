@@ -1,17 +1,44 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Request;
+use App\Http\Controllers\Api\Auth\OwnerSetupController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
-use Illuminate\Support\Facades\Route;
 
-// Keep business endpoints closed to guests while authentication is integrated.
-// The authentication owner will replace 'auth' with 'auth:sanctum' and configure
-// stateful SPA middleware when the shared authentication foundation is ready.
-Route::middleware('auth')->group(function () {
-    Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
-    Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
-    Route::put('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
+// Public health check
+Route::get('/health', function () {
+    return response()->json([
+        'message' => 'Laravel API is connected.',
+    ]);
+});
 
-    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
-    Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+// Public initial owner setup
+// Only works while no Store Owner exists.
+Route::post('/setup/owner', [OwnerSetupController::class, 'store']);
+
+// Protected API endpoints
+Route::middleware('auth:sanctum')->group(function () {
+
+    // Authenticated user
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+
+    // Category management
+    Route::get('/categories', [CategoryController::class, 'index'])
+        ->name('categories.index');
+
+    Route::post('/categories', [CategoryController::class, 'store'])
+        ->name('categories.store');
+
+    Route::put('/categories/{category}', [CategoryController::class, 'update'])
+        ->name('categories.update');
+
+    // Product management
+    Route::get('/products', [ProductController::class, 'index'])
+        ->name('products.index');
+
+    Route::post('/products', [ProductController::class, 'store'])
+        ->name('products.store');
 });
