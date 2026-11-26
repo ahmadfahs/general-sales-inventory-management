@@ -70,6 +70,24 @@ class OwnerSetupTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_repeated_setup_is_rejected_before_validation(): void
+    {
+        User::factory()->owner()->create(['email' => 'owner@example.com']);
+
+        // Same email as the existing Owner. Validation alone would answer 422
+        // ("email already taken"), which tells a stranger that this email has an account.
+        // Once an Owner exists, the answer must be 403 before any field is checked.
+        $this->postJson('/api/setup/owner', $this->validData())
+            ->assertForbidden();
+
+        // Even a completely empty request must get 403, not a 422 list of errors.
+        $this->postJson('/api/setup/owner', [])
+            ->assertForbidden();
+
+        // Nobody was logged in by these rejected requests.
+        $this->assertGuest();
+    }
+
     #[DataProvider('invalidSetupData')]
     public function test_setup_validates_the_input(array $overrides, string $field): void
     {
