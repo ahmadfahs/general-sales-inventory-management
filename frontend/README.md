@@ -72,6 +72,35 @@ Open that URL in your browser.
 - If dependencies change, run `npm install` again.
 - The backend Laravel server must also be running when frontend features require API communication.
 
+## Verify the API connection
+
+After completing the [backend setup](../backend/README.md), start both servers in separate terminals.
+
+From the repository root, start Laravel:
+
+```bash
+cd backend
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+In another terminal, from the repository root, start React:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the URL Vite prints and click **Check API connection**. You should see:
+
+```text
+Laravel API is connected.
+```
+
+Vite forwards `/api` requests to Laravel at `http://127.0.0.1:8000`. Both servers must remain running.
+
+If the connection fails, confirm Laravel is running on port `8000` and restart Vite after changing its configuration.
+
 ## Troubleshooting
 
 If you encounter dependency-related issues, try:
