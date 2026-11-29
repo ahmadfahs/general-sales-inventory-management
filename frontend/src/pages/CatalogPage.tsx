@@ -11,60 +11,139 @@ interface CatalogPageProps {
   categoryApi?: Pick<CategoriesApi, 'list'>
 }
 
-type CatalogState =
+type CategoryState =
   | { status: 'loading' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; categories: Category[]; products: Product[] }
+  | { status: 'ready'; categories: Category[] }
 
+interface ListRequest {
+  term: string
+  delay: number
+}
+
+type ListResult =
+  | { request: ListRequest; status: 'ready'; products: Product[] }
+  | { request: ListRequest; status: 'error'; message: string }
+
+/**
+ * Render the product form and searchable catalog using the product and category services.
+ * The injectable services let the caller supply the transport used in that environment.
+ */
 export default function CatalogPage({ api = productsApi, categoryApi = categoriesApi }: CatalogPageProps) {
-  const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const [categoryState, setCategoryState] = useState<CategoryState>({ status: 'loading' })
+  const [categoryAttempt, setCategoryAttempt] = useState(0)
+  const [search, setSearch] = useState('')
+  const [listRequest, setListRequest] = useState<ListRequest>({ term: '', delay: 0 })
+  const [listResult, setListResult] = useState<ListResult | null>(null)
   const [success, setSuccess] = useState('')
+
+  // Load categories independently so search retries do not reset the create form.
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+
+    categoryApi.list(signal).then((categories) => {
+      if (!signal.aborted) setCategoryState({ status: 'ready', categories })
+    }).catch((error: unknown) => {
+      if (signal.aborted) return
+      const message = error instanceof CategoryApiError
+        ? error.message
+        : 'Could not load categories. Please try again.'
+      setCategoryState({ status: 'error', message })
+    })
+
+    return () => controller.abort()
+  }, [categoryApi, categoryAttempt])
 
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
 
-    Promise.all([categoryApi.list(signal), api.list(signal)]).then(([categories, products]) => {
-      if (!signal.aborted) setCatalog({ status: 'ready', categories, products })
-    }).catch((error: unknown) => {
-      if (signal.aborted) return
-      const message = error instanceof ProductApiError || error instanceof CategoryApiError
-        ? error.message
-        : 'Could not load the catalog. Please try again.'
-      setCatalog({ status: 'error', message })
-    })
+    async function loadProducts() {
+      try {
+        const products = await api.list(signal, listRequest.term)
+        if (!signal.aborted) setListResult({ request: listRequest, status: 'ready', products })
+      } catch (error) {
+        // Canceled requests should not show a retry message for an obsolete search.
+        if (signal.aborted) return
+        const message = error instanceof ProductApiError
+          ? error.message
+          : 'Could not load products. Please try again.'
+        setListResult({ request: listRequest, status: 'error', message })
+      }
+    }
 
-    return () => controller.abort()
-  }, [api, categoryApi, attempt])
+    const timeout = listRequest.delay ? window.setTimeout(loadProducts, listRequest.delay) : undefined
+    if (timeout === undefined) void loadProducts()
+
+    return () => {
+      // Stop pending debounce work and cancel any request that already started.
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [api, listRequest])
+
+  /** Update the input immediately. Debounce nonblank terms and fetch immediately on clear. */
+  function changeSearch(value: string) {
+    setSearch(value)
+    const term = value.trim()
+    setListRequest((current) => term === current.term ? current : { term, delay: term ? 300 : 0 })
+  }
+
+  /** Retry the latest query immediately, even if it was entered while a save was pending. */
+  function refreshProducts() {
+    setListRequest((current) => ({ term: current.term, delay: 0 }))
+  }
 
   async function saveProduct(input: ProductInput) {
     setSuccess('')
     const product = await api.create(input)
-    setCatalog((current) => current.status === 'ready'
-      ? { ...current, products: [...current.products, product] }
-      : current)
+    // Let Laravel decide whether the new product belongs in the current results.
+    refreshProducts()
     setSuccess(`${product.name} was added to the catalog.`)
   }
+
+  // Match the request instance so a result cannot render for a newer request,
+  // including when the user clears and then types the same term again.
+  const result = listResult?.request === listRequest ? listResult : null
+  const categoryNames = new Map(categoryState.status === 'ready'
+    ? categoryState.categories.map((category) => [category.id, category.name])
+    : [])
 
   return (
     <section className="catalog-page" aria-label="Product catalog">
       <h1>Product catalog</h1>
       <p role="status">{success}</p>
-      {catalog.status === 'loading' && <p role="status">Loading catalog…</p>}
-      {catalog.status === 'error' && (
+      {categoryState.status === 'loading' && <p role="status">Loading categories…</p>}
+      {categoryState.status === 'error' && (
         <>
-          <p className="product-error" role="alert">{catalog.message}</p>
+          <p className="product-error" role="alert">{categoryState.message}</p>
           <button type="button" onClick={() => {
-            setCatalog({ status: 'loading' })
-            setAttempt((current) => current + 1)
-          }}>Retry</button>
+            setCategoryState({ status: 'loading' })
+            setCategoryAttempt((current) => current + 1)
+          }}>Retry loading categories</button>
         </>
       )}
-      {catalog.status === 'ready' && (
+      {categoryState.status === 'ready' && <ProductForm categories={categoryState.categories} onSave={saveProduct} />}
+      <div className="catalog-search">
+        <label>
+          Search by name, SKU, or barcode
+          <input type="search" value={search} maxLength={255} onChange={(event) => changeSearch(event.target.value)} />
+        </label>
+        <button type="button" disabled={search === ''} onClick={() => changeSearch('')}>Clear search</button>
+      </div>
+      {!result && <p role="status">Loading products…</p>}
+      {result?.status === 'error' && (
         <>
-          <ProductForm categories={catalog.categories} onSave={saveProduct} />
-          {catalog.products.length === 0 ? <p>No products in the catalog yet.</p> : (
+          <p className="product-error" role="alert">{result.message}</p>
+          <button type="button" onClick={refreshProducts}>Retry loading products</button>
+        </>
+      )}
+      {result?.status === 'ready' && (
+        <>
+          {result.products.length === 0 ? (
+            <p role="status">{listRequest.term ? 'No products found' : 'No products in the catalog yet.'}</p>
+          ) : (
             <div className="catalog-table">
               <table aria-label="Saved products">
                 <thead>
@@ -80,10 +159,10 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
                   </tr>
                 </thead>
                 <tbody>
-                  {catalog.products.map((product) => (
+                  {result.products.map((product) => (
                     <tr key={product.id}>
                       <th scope="row">{product.name}</th>
-                      <td>{catalog.categories.find((category) => category.id === product.category_id)?.name ?? 'Unavailable'}</td>
+                      <td>{categoryNames.get(product.category_id) ?? (categoryState.status === 'loading' ? 'Loading…' : 'Unavailable')}</td>
                       <td>{product.sku}</td>
                       <td>{product.barcode ?? '—'}</td>
                       <td>{product.cost_price}</td>
