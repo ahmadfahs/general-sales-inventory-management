@@ -100,6 +100,108 @@ class ProductTest extends TestCase
             ->assertJsonMissingValidationErrors('barcode');
     }
 
+    #[DataProvider('searchableFields')]
+    public function test_search_matches_a_case_insensitive_substring_in_each_catalog_field(string $search): void
+    {
+        $input = $this->productInput();
+        $match = Product::create([
+            ...$input,
+            'name' => 'Wireless Mouse',
+            'sku' => 'ACC-M42',
+            'barcode' => '000567890',
+        ]);
+        Product::create($input);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson('/api/products?'.http_build_query(['search' => "  {$search}  "]))
+            ->assertOk()
+            ->assertJsonPath('message', 'Products retrieved successfully.')
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $match->id)
+            ->assertJsonPath('data.0.barcode', '000567890');
+    }
+
+    /** @return array<string, array{string}> Terms that each match only one searchable field. */
+    public static function searchableFields(): array
+    {
+        return [
+            'name' => ['LESS mOU'],
+            'SKU' => ['c-M4'],
+            'barcode with leading zeroes' => ['00056'],
+        ];
+    }
+
+    public function test_search_orders_matches_by_id_and_excludes_soft_deleted_products(): void
+    {
+        // Arrange matches through both name and SKU, with a deleted match between them.
+        $input = $this->productInput();
+        $first = Product::create([...$input, 'sku' => 'INK-01']);
+        Product::create([...$input, 'name' => 'Ink cartridges', 'sku' => 'CARTRIDGE-01'])->delete();
+        $second = Product::create([...$input, 'name' => 'Ink bottles']);
+        Product::create([...$input, 'sku' => 'PAPER-01']);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson('/api/products?search=ink')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $first->id)
+            ->assertJsonPath('data.1.id', $second->id);
+    }
+
+    public function test_search_treats_like_metacharacters_literally(): void
+    {
+        // Include similar values that would match if percent or underscore were wildcards.
+        $input = $this->productInput();
+        $percent = Product::create([...$input, 'name' => '100% cotton', 'sku' => 'COTTON']);
+        $underscore = Product::create([...$input, 'sku' => 'PART_42']);
+        $escape = Product::create([...$input, 'name' => 'Bonus! item', 'sku' => 'BONUS']);
+        Product::create([...$input, 'name' => '1000 cotton', 'sku' => 'PARTX42']);
+        $this->actingAs(User::factory()->create());
+
+        foreach (['%' => $percent, '_' => $underscore, '!' => $escape] as $search => $product) {
+            $this->getJson('/api/products?'.http_build_query(['search' => $search]))
+                ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $product->id);
+        }
+    }
+
+    public function test_no_matches_and_clearing_search_return_the_expected_lists(): void
+    {
+        $input = $this->productInput();
+        Product::create($input);
+        Product::create([...$input, 'name' => 'Monitor', 'sku' => 'MON-01']);
+        $this->actingAs(User::factory()->create());
+        $default = $this->getJson('/api/products')->assertOk()->assertJsonCount(2, 'data')->json();
+
+        $this->getJson('/api/products?search=monitor')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/products?search=unmatched')->assertOk()->assertExactJson([
+            'message' => 'Products retrieved successfully.',
+            'data' => [],
+        ]);
+
+        // Compare each way to clear the search with the original response, including its order.
+        foreach (['', " \t ", "\u{00A0}"] as $empty) {
+            $this->getJson('/api/products?'.http_build_query(['search' => $empty]))
+                ->assertOk()->assertExactJson($default);
+        }
+        $this->getJson('/api/products')->assertOk()->assertExactJson($default);
+    }
+
+    public function test_search_accepts_255_characters_and_rejects_invalid_parameters(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->getJson('/api/products?search='.str_repeat('a', 255))->assertOk();
+
+        $this->getJson('/api/products?search='.str_repeat('a', 256))
+            ->assertUnprocessable()->assertJsonValidationErrors('search');
+        $this->getJson('/api/products?search%5B%5D=keyboard')
+            ->assertUnprocessable()->assertJsonValidationErrors('search');
+    }
+
+    public function test_guests_cannot_search_products(): void
+    {
+        $this->getJson('/api/products?search=keyboard')->assertUnauthorized();
+    }
+
     #[DataProvider('invalidInputs')]
     public function test_invalid_product_fields_are_rejected(string $field, mixed $value): void
     {
