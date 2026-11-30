@@ -5,6 +5,8 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\Api\Auth\OwnerSetupController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\StockInController;
+
 
 // Public health check
 Route::get('/health', function () {
@@ -41,4 +43,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/products', [ProductController::class, 'store'])
         ->name('products.store');
+
+   
+    // Stock In management
+    Route::post('/stock-in', [StockInController::class, 'store'])
+    ->name('stock-in.store');
 });
