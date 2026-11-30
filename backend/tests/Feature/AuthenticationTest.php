@@ -53,6 +53,35 @@ class AuthenticationTest extends TestCase
         $this->assertGuest('web');
     }
 
+    public function test_login_is_throttled_after_five_requests_and_recovers_after_a_minute(): void
+    {
+        User::factory()->create([
+            'email' => 'employee@example.com',
+            'password' => 'password123',
+        ]);
+
+        $credentials = [
+            'email' => 'employee@example.com',
+            'password' => 'incorrect-password',
+        ];
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/login', $credentials)->assertUnauthorized();
+        }
+
+        // Even correct credentials must be blocked once the limit is reached.
+        $credentials['password'] = 'password123';
+        $this->postJson('/api/login', $credentials)
+            ->assertStatus(429)
+            ->assertHeader('Retry-After');
+        $this->assertGuest('web');
+
+        $this->travel(61)->seconds();
+
+        $this->postJson('/api/login', $credentials)->assertOk();
+        $this->assertAuthenticated('web');
+    }
+
     public function test_disabled_user_cannot_log_in(): void
     {
         User::factory()->disabled()->create([

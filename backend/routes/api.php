@@ -16,7 +16,8 @@ Route::get('/health', function () {
 // Available only before a Store Owner exists.
 Route::post('/setup/owner', [OwnerSetupController::class, 'store']);
 
-Route::post('/login', [AuthenticatedSessionController::class, 'store']);
+Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+    ->middleware('throttle:5,1');
 
 // Protected API endpoints.
 Route::middleware('auth:sanctum')->group(function () {
