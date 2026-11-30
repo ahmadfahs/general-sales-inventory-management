@@ -1,30 +1,43 @@
-
 <?php
 
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Request;
 use App\Http\Controllers\Api\Auth\OwnerSetupController;
 use App\Http\Controllers\Api\Auth\AuthenticatedSessionController;
-use App\Http\Controllers\Api\EmployeeController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\ProductController;
 
-// Initial Store Owner setup.
+Route::get('/health', function () {
+    return response()->json([
+        'message' => 'Laravel API is connected.',
+    ]);
+});
+
+// Available only before a Store Owner exists.
 Route::post('/setup/owner', [OwnerSetupController::class, 'store']);
 
-// Login.
 Route::post('/login', [AuthenticatedSessionController::class, 'store']);
 
-// Protected routes.
+// Protected API endpoints.
 Route::middleware('auth:sanctum')->group(function () {
-
-    // Get authenticated user.
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
 
-    // Logout.
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy']);
 
-    // Create employee (Store Owner only).
-    Route::post('/employees', [EmployeeController::class, 'store']);
+    Route::get('/categories', [CategoryController::class, 'index'])
+        ->name('categories.index');
 
+    Route::post('/categories', [CategoryController::class, 'store'])
+        ->name('categories.store');
+
+    Route::put('/categories/{category}', [CategoryController::class, 'update'])
+        ->name('categories.update');
+
+    Route::get('/products', [ProductController::class, 'index'])
+        ->name('products.index');
+
+    Route::post('/products', [ProductController::class, 'store'])
+        ->name('products.store');
 });
