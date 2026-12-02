@@ -106,6 +106,8 @@ Generate one UUID per receipt and keep it when retrying an unconfirmed request. 
 
 `quantity` must be a positive JSON integer, such as `5`. Booleans, quoted numbers such as `"5"`, and floating-point values such as `1.5` or `5.0` are rejected with a `422` quantity validation error.
 
+The resulting stock cannot exceed `4,294,967,295` units, matching the MySQL unsigned integer columns. Laravel checks remaining capacity while holding the product lock and returns a `422` quantity error without changing stock or movement history if the receipt exceeds it. Reaching the limit exactly is allowed; replaying an existing receipt still returns its original result.
+
 Reusing an ID for another user, product, or quantity returns `409`. Missing or invalid IDs return `422`. Receipt identity and the original response are saved with the stock movement in the same database transaction; a unique database index prevents duplicate IDs.
 
 ## Backend Structure

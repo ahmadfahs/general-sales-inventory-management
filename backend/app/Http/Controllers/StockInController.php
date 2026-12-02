@@ -12,6 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 class StockInController extends Controller
 {
+    // products.quantity and stock movement quantities use MySQL unsigned INTEGER columns.
+    private const MAX_STOCK_QUANTITY = 4294967295;
+
     public function store(StockInRequest $request): JsonResponse
     {
         $payload = $request->validated();
@@ -39,6 +42,13 @@ class StockInController extends Controller
 
                 $before = $product->quantity;
                 $received = (int) $payload['quantity'];
+                // Check remaining capacity before adding, including for very large PHP integers.
+                if ($received > self::MAX_STOCK_QUANTITY - $before) {
+                    throw ValidationException::withMessages([
+                        'quantity' => ['Receiving this quantity would exceed the maximum available stock of 4,294,967,295 units.'],
+                    ]);
+                }
+
                 $after = $before + $received;
                 $product->quantity = $after;
                 $product->save();
