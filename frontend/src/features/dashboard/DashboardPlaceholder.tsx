@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { getCurrentUser, logout } from '../../api/auth'
 import { toApiError } from '../../api/client'
 import type { User } from '../../api/types'
@@ -111,6 +111,9 @@ export default function DashboardPlaceholder() {
                 {logoutError}
               </p>
             )}
+            <Link to="/inventory/stock-in" className="mt-4 inline-flex rounded-xl bg-primary px-5 py-3 font-semibold text-white hover:bg-blue-700">
+              Receive stock
+            </Link>
           </div>
         )}
       </div>
