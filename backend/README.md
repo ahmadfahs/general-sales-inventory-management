@@ -110,6 +110,12 @@ The resulting stock cannot exceed `4,294,967,295` units, matching the MySQL unsi
 
 Reusing an ID for another user, product, or quantity returns `409`. Missing or invalid IDs return `422`. Receipt identity and the original response are saved with the stock movement in the same database transaction; a unique database index prevents duplicate IDs.
 
+## Inventory History API
+
+`GET /api/inventory/movements?page=1` requires a signed-in session. Owners and employees can read store history. It returns `data` with movement references, types, quantities, before/after stock, ISO timestamps, product name/SKU/deletion status, and the recording user's ID/name. Deleted products remain visible in historical records.
+
+Results are ordered by date descending, then ID descending, with 25 records per page. The response includes Laravel pagination `meta` (`current_page`, `last_page`, `per_page`, `total`) and links. Invalid page parameters return `422`; signed-out requests return `401`. Receipt retry data, user email/password, and product prices are excluded. No new migration is required for this read endpoint.
+
 ## Backend Structure
 
 ```text

@@ -114,6 +114,9 @@ export default function DashboardPlaceholder() {
             <Link to="/inventory/stock-in" className="mt-4 inline-flex rounded-xl bg-primary px-5 py-3 font-semibold text-white hover:bg-blue-700">
               Receive stock
             </Link>
+            <Link to="/inventory/movements" className="mt-3 block font-semibold text-primary underline underline-offset-4">
+              Inventory history
+            </Link>
           </div>
         )}
       </div>

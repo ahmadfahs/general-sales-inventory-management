@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StockInController;
+use App\Http\Controllers\StockMovementController;
 
 
 Route::get('/health', function () {
@@ -50,6 +51,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
    
     // Stock In management
+    Route::get('/inventory/movements', [StockMovementController::class, 'index'])
+        ->name('inventory.movements.index');
+
     Route::post('/stock-in', [StockInController::class, 'store'])
     ->name('stock-in.store');
 });

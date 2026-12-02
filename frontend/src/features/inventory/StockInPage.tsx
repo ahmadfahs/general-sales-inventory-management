@@ -126,6 +126,7 @@ export default function StockInPage() {
           <div className="mb-4 inline-flex rounded-xl bg-blue-100 p-3 text-primary"><PackagePlus aria-hidden="true" /></div>
           <h1 className="text-3xl font-bold text-ink">Stock In</h1>
           <p className="mt-2 text-muted">Record products received and update the available stock.</p>
+          <Link to="/inventory/movements" className="mt-3 inline-block text-sm font-semibold text-primary underline underline-offset-4">View inventory history</Link>
         </header>
 
         {receipt && (
