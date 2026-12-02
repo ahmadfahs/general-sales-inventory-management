@@ -75,6 +75,15 @@ export function toApiError(error: unknown): ApiError {
     }
   }
 
+  // 429: too many login requests within the allowed time window.
+  if (status === 429) {
+    return {
+      kind: 'rate_limited',
+      message: 'Too many sign-in attempts. Please wait a minute and try again.',
+      fieldErrors: {},
+    }
+  }
+
   // Anything else (500, ...). We do not show raw server details to the user.
   return { kind: 'server', message: 'Server error. Please try again later.', fieldErrors: {} }
 }

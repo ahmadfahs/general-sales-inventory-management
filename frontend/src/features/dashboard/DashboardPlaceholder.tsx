@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { getCurrentUser } from '../../api/auth'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { getCurrentUser, logout } from '../../api/auth'
 import { toApiError } from '../../api/client'
 import type { User } from '../../api/types'
 
@@ -15,6 +15,9 @@ type Status =
 // It has no sidebar or header on purpose (the real layout is a separate task).
 export default function DashboardPlaceholder() {
   const [status, setStatus] = useState<Status>({ state: 'loading' })
+  const navigate = useNavigate()
+  const [signingOut, setSigningOut] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
 
   useEffect(() => {
     // Protects against updating state after the page has closed
@@ -41,9 +44,32 @@ export default function DashboardPlaceholder() {
     }
   }, [])
 
-  // Not logged in: go back to setup. SCRUM-15 will send people to Login instead.
+  async function handleLogout() {
+    if (signingOut) return
+
+    setSigningOut(true)
+    setLogoutError(null)
+
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      const apiError = toApiError(error)
+
+      if (apiError.kind === 'unauthenticated') {
+        navigate('/login', { replace: true })
+        return
+      }
+
+      setLogoutError(apiError.message)
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  // Send users to login when their session is missing or expired.
   if (status.state === 'unauthenticated') {
-    return <Navigate to="/setup" replace />
+    return <Navigate to="/login" replace />
   }
 
   return (
@@ -71,6 +97,20 @@ export default function DashboardPlaceholder() {
             <p className="mt-2 text-ink/70">
               Store Owner: <strong>{status.user.is_owner ? 'Yes' : 'No'}</strong>
             </p>
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={signingOut}
+              className="mt-4 rounded-lg bg-primary px-4 py-2 font-semibold text-white disabled:opacity-50"
+            >
+              {signingOut ? 'Signing out...' : 'Sign out'}
+            </button>
+
+            {logoutError && (
+              <p className="mt-3 text-danger" role="alert">
+                {logoutError}
+              </p>
+            )}
           </div>
         )}
       </div>
