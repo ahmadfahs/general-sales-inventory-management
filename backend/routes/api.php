@@ -7,6 +7,9 @@ use App\Http\Controllers\Api\Auth\OwnerSetupController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\StockInController;
+use App\Http\Controllers\StockMovementController;
+
 
 Route::get('/health', function () {
     return response()->json([
@@ -45,4 +48,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/products', [ProductController::class, 'store'])
         ->name('products.store');
+
+   
+    // Stock In management
+    Route::get('/inventory/movements', [StockMovementController::class, 'index'])
+        ->name('inventory.movements.index');
+
+    Route::post('/stock-in', [StockInController::class, 'store'])
+    ->name('stock-in.store');
 });
