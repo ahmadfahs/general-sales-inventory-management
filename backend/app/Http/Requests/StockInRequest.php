@@ -1,8 +1,8 @@
 <?php
+
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StockInRequest extends FormRequest
 {
@@ -11,30 +11,29 @@ class StockInRequest extends FormRequest
         return $this->user() !== null;
     }
 
-    
-public function rules(): array
-{
-    return [
-        'product_id' => [
-            'required',
-            'integer',
-            Rule::exists('products', 'id')->whereNull('deleted_at'),
-        ],
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('receipt_id'))) {
+            $this->merge(['receipt_id' => strtolower($this->input('receipt_id'))]);
+        }
+    }
 
-        'quantity' => [
-            'required',
-            'integer',
-            'min:1',
-        ],
-    ];
-}
-
+    public function rules(): array
+    {
+        return [
+            'receipt_id' => ['required', 'uuid'],
+            // Existence is checked under the product lock after completed receipts are replayed.
+            'product_id' => ['required', 'integer'],
+            'quantity' => ['required', 'integer', 'min:1'],
+        ];
+    }
 
     public function messages(): array
     {
         return [
+            'receipt_id.required' => 'A receipt ID is required. Reload the page and try again.',
+            'receipt_id.uuid' => 'The receipt ID must be a valid UUID.',
             'product_id.required' => 'Please select a product.',
-            'product_id.exists' => 'The selected product does not exist.',
             'quantity.required' => 'Please enter a quantity.',
             'quantity.integer' => 'Quantity must be a whole number.',
             'quantity.min' => 'Quantity must be greater than zero.',

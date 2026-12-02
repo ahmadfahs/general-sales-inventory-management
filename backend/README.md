@@ -88,6 +88,24 @@ Backend URL: http://127.0.0.1:8000
 - Pull the latest changes before starting work.
 - Follow the team's Git branch and Pull Request workflow.
 
+## Stock In API
+
+Run `php artisan migrate` before using receipt retry protection. The new migration preserves existing stock movements.
+
+`POST /api/stock-in` requires an authenticated session and this JSON body:
+
+```json
+{
+  "receipt_id": "a1b2c3d4-1234-4567-89ab-123456789abc",
+  "product_id": 1,
+  "quantity": 5
+}
+```
+
+Generate one UUID per receipt and keep it when retrying an unconfirmed request. Repeating the same ID, user, product, and quantity returns the original `201` response without changing stock again. A separate delivery must use a new UUID, even when its product and quantity match an earlier delivery.
+
+Reusing an ID for another user, product, or quantity returns `409`. Missing or invalid IDs return `422`. Receipt identity and the original response are saved with the stock movement in the same database transaction; a unique database index prevents duplicate IDs.
+
 ## Backend Structure
 
 ```text

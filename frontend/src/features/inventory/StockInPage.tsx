@@ -3,13 +3,15 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowDownToLine, PackagePlus } from 'lucide-react'
 import { listStockInProducts, receiveStock } from '../../api/stockIn'
-import type { StockInReceipt } from '../../api/stockIn'
+import type { StockInPayload, StockInReceipt } from '../../api/stockIn'
+import { getCurrentUser } from '../../api/auth'
 import { toApiError } from '../../api/client'
 import type { Product } from '../../services/products'
 import Button from '../../components/ui/Button'
 import TextField from '../../components/ui/TextField'
 import { validateStockIn } from './validateStockIn'
 import type { StockInErrors } from './validateStockIn'
+import { loadStockInSubmission, prepareStockInSubmission, saveStockInSubmission } from './stockInSubmission'
 
 type ProductsState =
   | { status: 'loading' }
@@ -27,11 +29,17 @@ export default function StockInPage() {
   const [receipt, setReceipt] = useState<StockInReceipt | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
+  const userIdRef = useRef<number | null>(null)
+  const pendingSubmissionRef = useRef<StockInPayload | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    listStockInProducts(controller.signal).then((products) => {
-      if (!controller.signal.aborted) setProductsState({ status: 'ready', products })
+    Promise.all([getCurrentUser(), listStockInProducts(controller.signal)]).then(([user, products]) => {
+      if (!controller.signal.aborted) {
+        userIdRef.current = user.id
+        pendingSubmissionRef.current = loadStockInSubmission(user.id)
+        setProductsState({ status: 'ready', products })
+      }
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
       const failure = toApiError(error)
@@ -53,7 +61,8 @@ export default function StockInPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submittingRef.current || productsState.status !== 'ready') return
+    const userId = userIdRef.current
+    if (submittingRef.current || productsState.status !== 'ready' || userId === null) return
     setReceipt(null)
     setFormError('')
     const validation = validateStockIn(productId, quantity, products.map((product) => product.id))
@@ -64,7 +73,12 @@ export default function StockInPage() {
     setSubmitting(true)
     const submittedProductId = Number(productId)
     try {
-      const result = await receiveStock({ product_id: submittedProductId, quantity: Number(quantity) })
+      const submission = prepareStockInSubmission(submittedProductId, Number(quantity), pendingSubmissionRef.current)
+      pendingSubmissionRef.current = submission
+      saveStockInSubmission(userId, submission)
+      const result = await receiveStock(submission)
+      pendingSubmissionRef.current = null
+      saveStockInSubmission(userId, null)
       // Keep the confirmed receipt even if the following read fails. Never retry the POST.
       setReceipt(result)
       setQuantity('')
@@ -86,13 +100,17 @@ export default function StockInPage() {
       }
     } catch (error) {
       const failure = toApiError(error)
+      if (failure.kind === 'validation' || failure.kind === 'forbidden') {
+        pendingSubmissionRef.current = null
+        saveStockInSubmission(userId, null)
+      }
       if (failure.kind === 'unauthenticated') setProductsState({ status: 'unauthenticated' })
       setErrors({
         product_id: failure.fieldErrors.product_id?.[0],
         quantity: failure.fieldErrors.quantity?.[0],
       })
       setFormError(failure.kind === 'network' || failure.kind === 'server'
-        ? `${failure.message} Verify the current stock before submitting again; the receipt may have been saved.`
+        ? `${failure.message} Try again with the same product and quantity to confirm this receipt.`
         : failure.message)
     } finally {
       submittingRef.current = false

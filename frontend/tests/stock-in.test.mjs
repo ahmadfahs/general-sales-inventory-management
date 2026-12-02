@@ -4,6 +4,7 @@ import { validateStockIn } from '../src/features/inventory/validateStockIn.ts'
 import { AxiosError } from 'axios'
 import { api, toApiError } from '../src/api/client.ts'
 import { listStockInProducts, receiveStock } from '../src/api/stockIn.ts'
+import { prepareStockInSubmission, loadStockInSubmission, saveStockInSubmission } from '../src/features/inventory/stockInSubmission.ts'
 
 test('accepts receiving stock for an active product, including one with zero available stock', () => {
   assert.deepEqual(validateStockIn('7', '5', [7]), {})
@@ -37,11 +38,12 @@ test('stock receipt uses CSRF and session cookies and reads the actual unwrapped
       statusText: 'OK', headers: {}, config }
   }
   try {
-    assert.deepEqual(await receiveStock({ product_id: 7, quantity: 5 }), receipt)
+    const payload = prepareStockInSubmission(7, 5, null)
+    assert.deepEqual(await receiveStock(payload), receipt)
     assert.deepEqual(calls.map(({ method, url }) => [method, url]), [
       ['get', '/sanctum/csrf-cookie'], ['post', '/api/stock-in'],
     ])
-    assert.deepEqual(JSON.parse(calls[1].data), { product_id: 7, quantity: 5 })
+    assert.deepEqual(JSON.parse(calls[1].data), payload)
     assert.equal(calls[1].withCredentials, true)
     assert.equal(calls[1].withXSRFToken, true)
   } finally {
@@ -73,7 +75,7 @@ test('rejected writes preserve Laravel field errors and are never automatically 
     })
   }
   try {
-    await assert.rejects(receiveStock({ product_id: 99, quantity: 5 }), (error) => {
+    await assert.rejects(receiveStock(prepareStockInSubmission(99, 5, null)), (error) => {
       assert.equal(toApiError(error).kind, 'validation')
       assert.deepEqual(toApiError(error).fieldErrors.product_id, ['The selected product does not exist.'])
       return true
@@ -81,5 +83,39 @@ test('rejected writes preserve Laravel field errors and are never automatically 
     assert.equal(writes, 1)
   } finally {
     api.defaults.adapter = originalAdapter
+  }
+})
+
+test('a retry keeps the same receipt ID; a different or completed receipt gets a new ID', () => {
+  const first = prepareStockInSubmission(7, 5, null)
+  assert.match(first.receipt_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  assert.deepEqual(prepareStockInSubmission(7, 5, first), first)
+  assert.notEqual(prepareStockInSubmission(8, 5, first).receipt_id, first.receipt_id)
+  assert.notEqual(prepareStockInSubmission(7, 6, first).receipt_id, first.receipt_id)
+  assert.notEqual(prepareStockInSubmission(7, 5, null).receipt_id, first.receipt_id)
+})
+
+test('pending receipt IDs survive reload, remain scoped to the user, and clear after confirmation', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  const data = new Map()
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+    removeItem: (key) => data.delete(key),
+  } })
+  try {
+    const first = prepareStockInSubmission(7, 5, null)
+    saveStockInSubmission(1, first)
+    assert.deepEqual(prepareStockInSubmission(7, 5, loadStockInSubmission(1)), first)
+    assert.equal(loadStockInSubmission(2), null)
+    saveStockInSubmission(1, null)
+    assert.equal(loadStockInSubmission(1), null)
+    data.set('stock-in-pending:1', 'broken JSON')
+    assert.equal(loadStockInSubmission(1), null)
+    data.set('stock-in-pending:1', JSON.stringify({ ...first, receipt_id: 'invalid' }))
+    assert.equal(loadStockInSubmission(1), null)
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'sessionStorage', original)
+    else delete globalThis.sessionStorage
   }
 })

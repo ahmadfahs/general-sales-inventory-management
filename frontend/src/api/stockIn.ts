@@ -2,6 +2,7 @@ import { api, ensureCsrfCookie } from './client.ts'
 import type { Product } from '../services/products'
 
 export interface StockInPayload {
+  receipt_id: string
   product_id: number
   quantity: number
 }

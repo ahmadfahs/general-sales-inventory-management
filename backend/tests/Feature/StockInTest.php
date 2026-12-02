@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Category;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use Illuminate\Support\Str;
 
 class StockInTest extends TestCase
 {
@@ -25,6 +26,7 @@ class StockInTest extends TestCase
 
         $response = $this->actingAs($user, 'sanctum')
             ->postJson('/api/stock-in', [
+                'receipt_id' => (string) Str::uuid(),
                 'product_id' => $product->id,
                 'quantity' => 5,
             ]);
@@ -58,6 +60,7 @@ class StockInTest extends TestCase
 
     $response = $this->actingAs($user, 'sanctum')
         ->postJson('/api/stock-in', [
+            'receipt_id' => (string) Str::uuid(),
             'product_id' => $product->id,
             'quantity' => 0,
         ]);
@@ -88,6 +91,7 @@ public function test_negative_quantity_is_rejected(): void
 
     $response = $this->actingAs($user, 'sanctum')
         ->postJson('/api/stock-in', [
+            'receipt_id' => (string) Str::uuid(),
             'product_id' => $product->id,
             'quantity' => -5,
         ]);
@@ -109,6 +113,7 @@ public function test_negative_quantity_is_rejected(): void
 
     $response = $this->actingAs($user, 'sanctum')
         ->postJson('/api/stock-in', [
+            'receipt_id' => (string) Str::uuid(),
             'product_id' => 99999,
             'quantity' => 5,
         ]);

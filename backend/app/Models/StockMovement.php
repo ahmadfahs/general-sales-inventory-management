@@ -14,14 +14,19 @@ class StockMovement extends Model
         'quantity',
         'quantity_before',
         'quantity_after',
+        'receipt_id',
+        'receipt_response',
     ];
 
     protected function casts(): array
     {
         return [
+            'product_id' => 'integer',
+            'user_id' => 'integer',
             'quantity' => 'integer',
             'quantity_before' => 'integer',
             'quantity_after' => 'integer',
+            'receipt_response' => 'array',
         ];
     }
 
