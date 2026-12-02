@@ -2,7 +2,13 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Api\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Api\Auth\OwnerSetupController;
+use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\StockInController;
+
 
 Route::get('/health', function () {
     return response()->json([
@@ -10,11 +16,40 @@ Route::get('/health', function () {
     ]);
 });
 
-
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
-
-
-// Public route: only works while no Store Owner exists (checked in the controller).
+// Available only before a Store Owner exists.
 Route::post('/setup/owner', [OwnerSetupController::class, 'store']);
+
+Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+    ->middleware('throttle:5,1');
+
+// Protected API endpoints.
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+
+    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy']);
+
+    // Owner authorization and input validation are enforced by StoreEmployeeRequest.
+    Route::post('/users', [UserController::class, 'store']);
+
+    Route::get('/categories', [CategoryController::class, 'index'])
+        ->name('categories.index');
+
+    Route::post('/categories', [CategoryController::class, 'store'])
+        ->name('categories.store');
+
+    Route::put('/categories/{category}', [CategoryController::class, 'update'])
+        ->name('categories.update');
+
+    Route::get('/products', [ProductController::class, 'index'])
+        ->name('products.index');
+
+    Route::post('/products', [ProductController::class, 'store'])
+        ->name('products.store');
+
+   
+    // Stock In management
+    Route::post('/stock-in', [StockInController::class, 'store'])
+    ->name('stock-in.store');
+});
