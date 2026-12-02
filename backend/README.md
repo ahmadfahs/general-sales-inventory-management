@@ -104,6 +104,8 @@ Run `php artisan migrate` before using receipt retry protection. The new migrati
 
 Generate one UUID per receipt and keep it when retrying an unconfirmed request. Repeating the same ID, user, product, and quantity returns the original `201` response without changing stock again. A separate delivery must use a new UUID, even when its product and quantity match an earlier delivery.
 
+`quantity` must be a positive JSON integer, such as `5`. Booleans, quoted numbers such as `"5"`, and floating-point values such as `1.5` or `5.0` are rejected with a `422` quantity validation error.
+
 Reusing an ID for another user, product, or quantity returns `409`. Missing or invalid IDs return `422`. Receipt identity and the original response are saved with the stock movement in the same database transaction; a unique database index prevents duplicate IDs.
 
 ## Backend Structure

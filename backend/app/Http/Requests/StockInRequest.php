@@ -24,7 +24,7 @@ class StockInRequest extends FormRequest
             'receipt_id' => ['required', 'uuid'],
             // Existence is checked under the product lock after completed receipts are replayed.
             'product_id' => ['required', 'integer'],
-            'quantity' => ['required', 'integer', 'min:1'],
+            'quantity' => ['required', 'integer:strict', 'min:1'],
         ];
     }
 
