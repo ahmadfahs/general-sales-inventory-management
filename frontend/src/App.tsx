@@ -1,13 +1,20 @@
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import SetupOwnerPage from './features/auth/SetupOwnerPage'
+import LoginPage from './features/auth/LoginPage'
 import DashboardPlaceholder from './features/dashboard/DashboardPlaceholder'
+import CreateEmployeePage from './features/users/CreateEmployeePage'
+import StockInPage from './features/inventory/StockInPage'
 
-// Connects the setup page to the router: after success, go to the Dashboard.
+// Redirect to the dashboard after successful owner setup.
 function SetupRoute() {
   const navigate = useNavigate()
-  // "replace" removes /setup from the browser history,
-  // so the Back button does not return to the setup form.
   return <SetupOwnerPage onSuccess={() => navigate('/dashboard', { replace: true })} />
+}
+
+// Redirect to the dashboard after successful login.
+function LoginRoute() {
+  const navigate = useNavigate()
+  return <LoginPage onSuccess={() => navigate('/dashboard', { replace: true })} />
 }
 
 export default function App() {
@@ -15,9 +22,11 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/setup" element={<SetupRoute />} />
+        <Route path="/login" element={<LoginRoute />} />
         <Route path="/dashboard" element={<DashboardPlaceholder />} />
-        {/* Temporary: everything else goes to setup until SCRUM-15 adds Login. */}
-        <Route path="*" element={<Navigate to="/setup" replace />} />
+        <Route path="/employees/new" element={<CreateEmployeePage />} />
+        <Route path="/inventory/stock-in" element={<StockInPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
   )

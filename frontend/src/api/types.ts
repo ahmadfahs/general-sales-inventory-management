@@ -20,11 +20,19 @@ export interface SetupOwnerPayload {
 export type FieldErrors = Record<string, string[]>
 
 // The kinds of failure the UI needs to tell apart.
-export type ApiErrorKind = 'validation' | 'forbidden' | 'unauthenticated' | 'network' | 'server'
+export type ApiErrorKind = 'validation' | 'forbidden' | 'unauthenticated' | 'rate_limited' | 'network' | 'server'
 
 // One clean error shape, so pages never have to read raw axios errors.
 export interface ApiError {
   kind: ApiErrorKind
   message: string
   fieldErrors: FieldErrors
+}
+
+// What we send to POST /api/users to create an employee.
+export interface CreateEmployeePayload {
+  name: string
+  email: string
+  password: string
+  password_confirmation: string
 }

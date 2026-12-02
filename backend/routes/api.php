@@ -2,32 +2,37 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
+use App\Http\Controllers\Api\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Api\Auth\OwnerSetupController;
+use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StockInController;
 
 
-// Public health check
 Route::get('/health', function () {
     return response()->json([
         'message' => 'Laravel API is connected.',
     ]);
 });
 
-// Public initial owner setup
-// Only works while no Store Owner exists.
+// Available only before a Store Owner exists.
 Route::post('/setup/owner', [OwnerSetupController::class, 'store']);
 
-// Protected API endpoints
-Route::middleware('auth:sanctum')->group(function () {
+Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+    ->middleware('throttle:5,1');
 
-    // Authenticated user
+// Protected API endpoints.
+Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
 
-    // Category management
+    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy']);
+
+    // Owner authorization and input validation are enforced by StoreEmployeeRequest.
+    Route::post('/users', [UserController::class, 'store']);
+
     Route::get('/categories', [CategoryController::class, 'index'])
         ->name('categories.index');
 
@@ -37,7 +42,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/categories/{category}', [CategoryController::class, 'update'])
         ->name('categories.update');
 
-    // Product management
     Route::get('/products', [ProductController::class, 'index'])
         ->name('products.index');
 
