@@ -1,29 +1,19 @@
-
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import SetupOwnerPage from './features/auth/SetupOwnerPage'
 import LoginPage from './features/auth/LoginPage'
 import DashboardPlaceholder from './features/dashboard/DashboardPlaceholder'
+import CreateEmployeePage from './features/users/CreateEmployeePage'
 
 // Redirect to the dashboard after successful owner setup.
 function SetupRoute() {
   const navigate = useNavigate()
-
-  return (
-    <SetupOwnerPage
-      onSuccess={() => navigate('/dashboard', { replace: true })}
-    />
-  )
+  return <SetupOwnerPage onSuccess={() => navigate('/dashboard', { replace: true })} />
 }
 
 // Redirect to the dashboard after successful login.
 function LoginRoute() {
   const navigate = useNavigate()
-
-  return (
-    <LoginPage
-      onSuccess={() => navigate('/dashboard', { replace: true })}
-    />
-  )
+  return <LoginPage onSuccess={() => navigate('/dashboard', { replace: true })} />
 }
 
 export default function App() {
@@ -33,8 +23,7 @@ export default function App() {
         <Route path="/setup" element={<SetupRoute />} />
         <Route path="/login" element={<LoginRoute />} />
         <Route path="/dashboard" element={<DashboardPlaceholder />} />
-
-        {/* Redirect unknown routes to login. */}
+        <Route path="/employees/new" element={<CreateEmployeePage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
