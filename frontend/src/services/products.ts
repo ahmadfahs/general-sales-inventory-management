@@ -29,15 +29,20 @@ export class ProductApiError extends Error {
 }
 
 export interface ProductsApi {
-  list: (signal?: AbortSignal) => Promise<Product[]>
+  /** Fetch the default list or server-filtered matches. The signal lets callers cancel stale reads. */
+  list: (signal?: AbortSignal, search?: string) => Promise<Product[]>
   create: (input: ProductInput) => Promise<Product>
 }
 
+/**
+ * Build a product service with an injectable fetch-compatible transport.
+ * The API base defaults to the same-origin path forwarded to Laravel.
+ */
 export function createProductsApi(request: typeof fetch = fetch, baseUrl = '/api'): ProductsApi {
   const endpoint = `${baseUrl.replace(/\/$/, '')}/products`
 
-  async function send<T>(options: RequestInit): Promise<T> {
-    const response = await request(endpoint, {
+  async function send<T>(url: string, options: RequestInit): Promise<T> {
+    const response = await request(url, {
       ...options,
       credentials: 'include',
       headers: {
@@ -51,6 +56,7 @@ export function createProductsApi(request: typeof fetch = fetch, baseUrl = '/api
       throw new ProductApiError('Please sign in again to manage products.')
     }
     if (!response.ok) {
+      // Preserve Laravel's field errors for the form and keep other failures generic.
       const message = response.status === 422 && typeof body?.message === 'string'
         ? body.message
         : 'The product request failed. Please try again.'
@@ -64,8 +70,13 @@ export function createProductsApi(request: typeof fetch = fetch, baseUrl = '/api
   }
 
   return {
-    list: (signal) => send<Product[]>({ signal }),
-    create: (input) => send<Product>({ method: 'POST', body: JSON.stringify(input) }),
+    list: (signal, search) => {
+      const term = search?.trim()
+      // Encode the literal term, including symbols in SKUs, and omit it for the default list.
+      const url = term ? `${endpoint}?${new URLSearchParams({ search: term })}` : endpoint
+      return send<Product[]>(url, { signal })
+    },
+    create: (input) => send<Product>(endpoint, { method: 'POST', body: JSON.stringify(input) }),
   }
 }
 

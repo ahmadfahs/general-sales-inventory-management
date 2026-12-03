@@ -88,6 +88,34 @@ Backend URL: http://127.0.0.1:8000
 - Pull the latest changes before starting work.
 - Follow the team's Git branch and Pull Request workflow.
 
+## Stock In API
+
+Run `php artisan migrate` before using receipt retry protection. The new migration preserves existing stock movements.
+
+`POST /api/stock-in` requires an authenticated session and this JSON body:
+
+```json
+{
+  "receipt_id": "a1b2c3d4-1234-4567-89ab-123456789abc",
+  "product_id": 1,
+  "quantity": 5
+}
+```
+
+Generate one UUID per receipt and keep it when retrying an unconfirmed request. Repeating the same ID, user, product, and quantity returns the original `201` response without changing stock again. A separate delivery must use a new UUID, even when its product and quantity match an earlier delivery.
+
+`quantity` must be a positive JSON integer, such as `5`. Booleans, quoted numbers such as `"5"`, and floating-point values such as `1.5` or `5.0` are rejected with a `422` quantity validation error.
+
+The resulting stock cannot exceed `4,294,967,295` units, matching the MySQL unsigned integer columns. Laravel checks remaining capacity while holding the product lock and returns a `422` quantity error without changing stock or movement history if the receipt exceeds it. Reaching the limit exactly is allowed; replaying an existing receipt still returns its original result.
+
+Reusing an ID for another user, product, or quantity returns `409`. Missing or invalid IDs return `422`. Receipt identity and the original response are saved with the stock movement in the same database transaction; a unique database index prevents duplicate IDs.
+
+## Inventory History API
+
+`GET /api/inventory/movements?page=1` requires a signed-in session. Owners and employees can read store history. It returns `data` with movement references, types, quantities, before/after stock, ISO timestamps, product name/SKU/deletion status, and the recording user's ID/name. Deleted products remain visible in historical records.
+
+Results are ordered by date descending, then ID descending, with 25 records per page. The response includes Laravel pagination `meta` (`current_page`, `last_page`, `per_page`, `total`) and links. Invalid page parameters return `422`; signed-out requests return `401`. Receipt retry data, user email/password, and product prices are excluded. No new migration is required for this read endpoint.
+
 ## Backend Structure
 
 ```text
