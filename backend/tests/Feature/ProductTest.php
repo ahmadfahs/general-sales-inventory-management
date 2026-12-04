@@ -226,6 +226,8 @@ class ProductTest extends TestCase
             'extra decimal places' => ['cost_price', '12.345'],
             'price outside decimal range' => ['selling_price', '10000000000'],
             'negative threshold' => ['minimum_stock_level', -1],
+            'boolean true threshold' => ['minimum_stock_level', true],
+            'boolean false threshold' => ['minimum_stock_level', false],
             'fractional threshold' => ['minimum_stock_level', 1.5],
             'threshold outside integer range' => ['minimum_stock_level', 4294967296],
         ];

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import ProductForm from '../components/ProductForm'
-import { categoriesApi, CategoryApiError } from '../services/categories'
+import type { AuthenticatedOutlet } from '../components/layout/AuthenticatedLayout'
+import { categoriesApi } from '../services/categories'
 import type { CategoriesApi, Category } from '../services/categories'
-import { productsApi, ProductApiError } from '../services/products'
+import { CatalogApiError } from '../services/catalogRequest'
+import { productsApi } from '../services/products'
 import type { Product, ProductInput, ProductsApi } from '../services/products'
 import './CatalogPage.css'
 
@@ -30,12 +33,15 @@ type ListResult =
  * The injectable services let the caller supply the transport used in that environment.
  */
 export default function CatalogPage({ api = productsApi, categoryApi = categoriesApi }: CatalogPageProps) {
+  const expire = useOutletContext<AuthenticatedOutlet | null>()?.expire
   const [categoryState, setCategoryState] = useState<CategoryState>({ status: 'loading' })
   const [categoryAttempt, setCategoryAttempt] = useState(0)
   const [search, setSearch] = useState('')
   const [listRequest, setListRequest] = useState<ListRequest>({ term: '', delay: 0 })
   const [listResult, setListResult] = useState<ListResult | null>(null)
   const [success, setSuccess] = useState('')
+  const [editing, setEditing] = useState<Product | undefined>()
+  const [savingProduct, setSavingProduct] = useState(false)
 
   // Load categories independently so search retries do not reset the create form.
   useEffect(() => {
@@ -46,14 +52,18 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
       if (!signal.aborted) setCategoryState({ status: 'ready', categories })
     }).catch((error: unknown) => {
       if (signal.aborted) return
-      const message = error instanceof CategoryApiError
+      if (error instanceof CatalogApiError && error.status === 401 && expire) {
+        expire()
+        return
+      }
+      const message = error instanceof CatalogApiError
         ? error.message
         : 'Could not load categories. Please try again.'
       setCategoryState({ status: 'error', message })
     })
 
     return () => controller.abort()
-  }, [categoryApi, categoryAttempt])
+  }, [categoryApi, categoryAttempt, expire])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -66,7 +76,11 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
       } catch (error) {
         // Canceled requests should not show a retry message for an obsolete search.
         if (signal.aborted) return
-        const message = error instanceof ProductApiError
+        if (error instanceof CatalogApiError && error.status === 401 && expire) {
+          expire()
+          return
+        }
+        const message = error instanceof CatalogApiError
           ? error.message
           : 'Could not load products. Please try again.'
         setListResult({ request: listRequest, status: 'error', message })
@@ -81,7 +95,7 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [api, listRequest])
+  }, [api, expire, listRequest])
 
   /** Update the input immediately. Debounce nonblank terms and fetch immediately on clear. */
   function changeSearch(value: string) {
@@ -96,11 +110,23 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
   }
 
   async function saveProduct(input: ProductInput) {
+    setSavingProduct(true)
     setSuccess('')
-    const product = await api.create(input)
-    // Let Laravel decide whether the new product belongs in the current results.
-    refreshProducts()
-    setSuccess(`${product.name} was added to the catalog.`)
+    try {
+      // Saving a blank edit field explicitly clears it. Creation still omits blank barcodes.
+      const product = editing
+        ? await api.update(editing.id, { ...input, barcode: input.barcode ?? null })
+        : await api.create(input)
+      // Laravel decides whether the saved product still belongs in the current results.
+      refreshProducts()
+      setSuccess(editing ? `${product.name} was updated.` : `${product.name} was added to the catalog.`)
+      if (editing) setEditing(undefined)
+    } catch (error) {
+      if (error instanceof CatalogApiError && error.status === 401) expire?.()
+      throw error
+    } finally {
+      setSavingProduct(false)
+    }
   }
 
   // Match the request instance so a result cannot render for a newer request,
@@ -124,7 +150,16 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
           }}>Retry loading categories</button>
         </>
       )}
-      {categoryState.status === 'ready' && <ProductForm categories={categoryState.categories} onSave={saveProduct} />}
+      {/* Key the form by product so another row never inherits the previous draft. */}
+      {categoryState.status === 'ready' && (
+        <ProductForm
+          key={editing?.id ?? 'create'}
+          categories={categoryState.categories}
+          product={editing}
+          onSave={saveProduct}
+          onCancel={() => setEditing(undefined)}
+        />
+      )}
       <div className="catalog-search">
         <label>
           Search by name, SKU, or barcode
@@ -156,6 +191,7 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
                     <th scope="col">Selling price</th>
                     <th scope="col">Stock</th>
                     <th scope="col">Minimum stock</th>
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -169,6 +205,17 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
                       <td>{product.selling_price}</td>
                       <td>{product.quantity}</td>
                       <td>{product.minimum_stock_level}</td>
+                      <td>
+                        <button
+                          type="button"
+                          aria-label={`Edit ${product.name} (${product.sku})`}
+                          disabled={savingProduct || editing?.id === product.id || categoryState.status !== 'ready'}
+                          onClick={() => {
+                            setSuccess('')
+                            setEditing(product)
+                          }}
+                        >Edit</button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreProductRequest;
+use App\Http\Requests\UpdateProductRequest;
 use App\Models\Product;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -58,5 +59,32 @@ class ProductController extends Controller
             'message' => 'Product created successfully.',
             'data' => $product->refresh(),
         ], 201);
+    }
+
+    /** Update the current catalog record. Historical sale prices and stock movements live separately. */
+    public function update(UpdateProductRequest $request, Product $product): JsonResponse
+    {
+        $attributes = $request->validated();
+
+        try {
+            $updated = $product->getConnection()->transaction(function () use ($product, $attributes): Product {
+                // Recheck that the product is active under the lock. Inventory writes use
+                // the same row, but only validated catalog fields are saved here.
+                $current = $product->newQuery()->lockForUpdate()->findOrFail($product->getKey());
+                $current->update($attributes);
+
+                return $current;
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            // Recheck after rollback so a newly claimed identifier returns a field error.
+            $request->validateUniqueIdentifiersAgain();
+
+            throw $exception;
+        }
+
+        return response()->json([
+            'message' => 'Product updated successfully.',
+            'data' => $updated,
+        ]);
     }
 }

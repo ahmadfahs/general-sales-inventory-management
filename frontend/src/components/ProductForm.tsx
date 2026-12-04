@@ -1,12 +1,15 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Category } from '../services/categories'
-import { ProductApiError } from '../services/products'
-import type { ProductInput } from '../services/products'
+import { CatalogApiError } from '../services/catalogRequest'
+import type { Product, ProductInput } from '../services/products'
+import { resolveProductCategory } from './productCategorySelection'
 
 interface ProductFormProps {
   categories: Pick<Category, 'id' | 'name'>[]
+  product?: Product
   onSave: (input: ProductInput) => Promise<void>
+  onCancel?: () => void
 }
 
 const fields = [
@@ -20,12 +23,22 @@ const fields = [
 
 const priceFormat = /^[0-9]{1,10}(?:\.[0-9]{1,2})?$/
 
-export default function ProductForm({ categories, onSave }: ProductFormProps) {
+/** Share one set of fields and validation between creating and editing a product. */
+export default function ProductForm({ categories, product, onSave, onCancel }: ProductFormProps) {
   const id = useId()
+  const nameInput = useRef<HTMLInputElement>(null)
   const pending = useRef(false)
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [requestError, setRequestError] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<number | ''>(product?.category_id ?? '')
+  // A missing option must leave the placeholder selected rather than select another category.
+  const categoryId = resolveProductCategory(categories, selectedCategory)
+  const categoryUnavailable = product && selectedCategory !== '' && categoryId === ''
+
+  useEffect(() => {
+    if (product) nameInput.current?.focus()
+  }, [product])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -37,7 +50,6 @@ export default function ProductForm({ categories, onSave }: ProductFormProps) {
     const name = value('name')
     const sku = value('sku')
     const barcode = value('barcode')
-    const categoryId = Number(value('category_id'))
     const costPrice = value('cost_price')
     const sellingPrice = value('selling_price')
     const minimum = value('minimum_stock_level')
@@ -46,7 +58,7 @@ export default function ProductForm({ categories, onSave }: ProductFormProps) {
 
     if (!name) invalid.name = 'Enter a product name.'
     if (!sku) invalid.sku = 'Enter a SKU.'
-    if (!categories.some((category) => category.id === categoryId)) {
+    if (categoryId === '') {
       invalid.category_id = 'Select an existing category.'
     }
     if (!priceFormat.test(costPrice)) {
@@ -61,7 +73,7 @@ export default function ProductForm({ categories, onSave }: ProductFormProps) {
 
     setErrors(invalid)
     setRequestError('')
-    if (Object.keys(invalid).length) return
+    if (categoryId === '' || Object.keys(invalid).length) return
 
     pending.current = true
     setSaving(true)
@@ -75,13 +87,16 @@ export default function ProductForm({ categories, onSave }: ProductFormProps) {
         selling_price: sellingPrice,
         minimum_stock_level: minimumStockLevel,
       })
-      form.reset()
+      if (!product) {
+        form.reset()
+        setSelectedCategory('')
+      }
     } catch (error) {
-      if (error instanceof ProductApiError && Object.keys(error.errors).length) {
+      if (error instanceof CatalogApiError && Object.keys(error.errors).length) {
         setErrors(Object.fromEntries(Object.entries(error.errors).map(([field, messages]) => [field, messages[0]])))
         setRequestError('Review the highlighted fields and try again.')
       } else {
-        setRequestError(error instanceof ProductApiError ? error.message : 'Could not save the product. Please try again.')
+        setRequestError(error instanceof CatalogApiError ? error.message : 'Could not save the product. Please try again.')
       }
     } finally {
       pending.current = false
@@ -106,30 +121,58 @@ export default function ProductForm({ categories, onSave }: ProductFormProps) {
     return errors[name] && <span id={`${id}-${name}-error`} className="product-error">{errors[name]}</span>
   }
 
+  const categoryProps = fieldProps('category_id')
+
   return (
     <form className="product-form" onSubmit={submit} noValidate aria-busy={saving}>
-      <fieldset disabled={saving || categories.length === 0}>
-        <legend>Add product</legend>
+      <fieldset disabled={saving || (!product && categories.length === 0)}>
+        <legend>{product ? `Edit product: ${product.name}` : 'Add product'}</legend>
         <div className="product-fields">
           <label>
             Category
-            <select {...fieldProps('category_id')} defaultValue="" required>
+            <select
+              {...categoryProps}
+              value={categoryId}
+              aria-invalid={Boolean(categoryUnavailable) || categoryProps['aria-invalid']}
+              aria-describedby={categoryUnavailable ? `${id}-category-unavailable` : categoryProps['aria-describedby']}
+              onChange={(event) => {
+                setSelectedCategory(event.target.value ? Number(event.target.value) : '')
+                categoryProps.onChange()
+              }}
+              required
+            >
               <option value="" disabled>Select a category</option>
               {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
             </select>
-            {fieldError('category_id')}
+            {categoryUnavailable ? (
+              <span id={`${id}-category-unavailable`} className="product-error" role="status">
+                The selected category is unavailable. Choose an existing category before saving.
+              </span>
+            ) : fieldError('category_id')}
           </label>
           {fields.map(({ name, label, inputMode, ...constraints }) => (
             <label key={name}>
               {label}
-              <input {...fieldProps(name)} {...constraints} inputMode={inputMode} required={name !== 'barcode'} />
+              <input
+                {...fieldProps(name)}
+                {...constraints}
+                ref={name === 'name' ? nameInput : undefined}
+                defaultValue={product?.[name] ?? ''}
+                inputMode={inputMode}
+                required={name !== 'barcode'}
+              />
               {fieldError(name)}
             </label>
           ))}
         </div>
-        <button type="submit">{saving ? 'Saving…' : 'Add product'}</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={Boolean(product && categoryId === '')}>
+            {saving ? 'Saving…' : product ? 'Save changes' : 'Add product'}
+          </button>
+          {product && <button type="button" onClick={onCancel}>Cancel</button>}
+        </div>
       </fieldset>
-      {categories.length === 0 && <p>Create a category before adding a product.</p>}
+      {!product && categories.length === 0 && <p>Create a category before adding a product.</p>}
       {requestError && <p role="alert" className="product-error">{requestError}</p>}
     </form>
   )
