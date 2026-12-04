@@ -49,6 +49,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/products', [ProductController::class, 'store'])
         ->name('products.store');
 
+    Route::put('/products/{product}', [ProductController::class, 'update'])
+        ->name('products.update');
+
    
     // Stock In management
     Route::get('/inventory/movements', [StockMovementController::class, 'index'])

@@ -12,6 +12,9 @@ export interface ProductInput {
   minimum_stock_level: number
 }
 
+/** Omit barcode to keep it, or send null to clear it. */
+export type ProductUpdateInput = Omit<ProductInput, 'barcode'> & { barcode?: string | null }
+
 export interface Product extends Omit<ProductInput, 'barcode'> {
   id: number
   barcode: string | null
@@ -26,6 +29,7 @@ export interface ProductsApi {
   /** Fetch the default list or server-filtered matches. The signal lets callers cancel stale reads. */
   list: (signal?: AbortSignal, search?: string) => Promise<Product[]>
   create: (input: ProductInput) => Promise<Product>
+  update: (id: number, input: ProductUpdateInput) => Promise<Product>
 }
 
 const endpoint = '/api/products'
@@ -39,4 +43,5 @@ export const productsApi: ProductsApi = {
     }))
   },
   create: (input) => catalogRequest(() => api.post<CatalogResponse<Product>>(endpoint, input), true),
+  update: (id, input) => catalogRequest(() => api.put<CatalogResponse<Product>>(`${endpoint}/${id}`, input), true),
 }
