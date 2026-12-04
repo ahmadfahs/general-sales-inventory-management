@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import CategoryForm from '../components/CategoryForm'
+import type { AuthenticatedOutlet } from '../components/layout/AuthenticatedLayout'
 import { categoriesApi } from '../services/categories'
 import type { CategoriesApi, Category } from '../services/categories'
+import { CatalogApiError } from '../services/catalogRequest'
 import './CategoriesPage.css'
 
 interface CategoriesPageProps {
   api?: CategoriesApi
 }
 
+/** Manage category names while the parent route owns session checks and sign-in navigation. */
 export default function CategoriesPage({ api = categoriesApi }: CategoriesPageProps) {
+  const expire = useOutletContext<AuthenticatedOutlet | null>()?.expire
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -28,6 +33,10 @@ export default function CategoriesPage({ api = categoriesApi }: CategoriesPagePr
       }
     }).catch((error: unknown) => {
       if (active) {
+        if (error instanceof CatalogApiError && error.status === 401 && expire) {
+          expire()
+          return
+        }
         setLoadError(error instanceof Error ? error.message : 'Could not load categories.')
         setLoading(false)
       }
@@ -37,7 +46,7 @@ export default function CategoriesPage({ api = categoriesApi }: CategoriesPagePr
       active = false
       controller.abort()
     }
-  }, [api, retry])
+  }, [api, expire, retry])
 
   async function saveCategory(name: string) {
     setSaving(true)
@@ -53,6 +62,9 @@ export default function CategoriesPage({ api = categoriesApi }: CategoriesPagePr
         setCategories((current) => [...current, created])
         setSuccess('Category created successfully.')
       }
+    } catch (error) {
+      if (error instanceof CatalogApiError && error.status === 401) expire?.()
+      throw error
     } finally {
       setSaving(false)
     }

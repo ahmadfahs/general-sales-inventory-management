@@ -1,4 +1,5 @@
-import { api, ensureCsrfCookie } from './client'
+import { isAxiosError } from 'axios'
+import { api, ensureCsrfCookie, toApiError } from './client.ts'
 import type { SetupOwnerPayload, User } from './types'
 
 export interface LoginPayload {
@@ -37,4 +38,18 @@ export async function setupOwner(payload: SetupOwnerPayload): Promise<User> {
 export async function getCurrentUser(): Promise<User> {
   const response = await api.get<User>('/api/user')
   return response.data
+}
+
+/** For a rejected write, check whether a 419 came from a lost session or a stale CSRF token. */
+export async function classifySessionFailure(error: unknown): Promise<'expired' | 'csrf' | 'unknown' | null> {
+  const status = isAxiosError(error) ? error.response?.status : undefined
+  if (status === 401) return 'expired'
+  if (status !== 419) return null
+
+  try {
+    await getCurrentUser()
+    return 'csrf'
+  } catch (sessionError) {
+    return toApiError(sessionError).kind === 'unauthenticated' ? 'expired' : 'unknown'
+  }
 }

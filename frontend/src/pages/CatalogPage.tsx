@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import ProductForm from '../components/ProductForm'
-import { categoriesApi, CategoryApiError } from '../services/categories'
+import type { AuthenticatedOutlet } from '../components/layout/AuthenticatedLayout'
+import { categoriesApi } from '../services/categories'
 import type { CategoriesApi, Category } from '../services/categories'
-import { productsApi, ProductApiError } from '../services/products'
+import { CatalogApiError } from '../services/catalogRequest'
+import { productsApi } from '../services/products'
 import type { Product, ProductInput, ProductsApi } from '../services/products'
 import './CatalogPage.css'
 
@@ -30,6 +33,7 @@ type ListResult =
  * The injectable services let the caller supply the transport used in that environment.
  */
 export default function CatalogPage({ api = productsApi, categoryApi = categoriesApi }: CatalogPageProps) {
+  const expire = useOutletContext<AuthenticatedOutlet | null>()?.expire
   const [categoryState, setCategoryState] = useState<CategoryState>({ status: 'loading' })
   const [categoryAttempt, setCategoryAttempt] = useState(0)
   const [search, setSearch] = useState('')
@@ -46,14 +50,18 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
       if (!signal.aborted) setCategoryState({ status: 'ready', categories })
     }).catch((error: unknown) => {
       if (signal.aborted) return
-      const message = error instanceof CategoryApiError
+      if (error instanceof CatalogApiError && error.status === 401 && expire) {
+        expire()
+        return
+      }
+      const message = error instanceof CatalogApiError
         ? error.message
         : 'Could not load categories. Please try again.'
       setCategoryState({ status: 'error', message })
     })
 
     return () => controller.abort()
-  }, [categoryApi, categoryAttempt])
+  }, [categoryApi, categoryAttempt, expire])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -66,7 +74,11 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
       } catch (error) {
         // Canceled requests should not show a retry message for an obsolete search.
         if (signal.aborted) return
-        const message = error instanceof ProductApiError
+        if (error instanceof CatalogApiError && error.status === 401 && expire) {
+          expire()
+          return
+        }
+        const message = error instanceof CatalogApiError
           ? error.message
           : 'Could not load products. Please try again.'
         setListResult({ request: listRequest, status: 'error', message })
@@ -81,7 +93,7 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [api, listRequest])
+  }, [api, expire, listRequest])
 
   /** Update the input immediately. Debounce nonblank terms and fetch immediately on clear. */
   function changeSearch(value: string) {
@@ -97,10 +109,15 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
 
   async function saveProduct(input: ProductInput) {
     setSuccess('')
-    const product = await api.create(input)
-    // Let Laravel decide whether the new product belongs in the current results.
-    refreshProducts()
-    setSuccess(`${product.name} was added to the catalog.`)
+    try {
+      const product = await api.create(input)
+      // Let Laravel decide whether the new product belongs in the current results.
+      refreshProducts()
+      setSuccess(`${product.name} was added to the catalog.`)
+    } catch (error) {
+      if (error instanceof CatalogApiError && error.status === 401) expire?.()
+      throw error
+    }
   }
 
   // Match the request instance so a result cannot render for a newer request,

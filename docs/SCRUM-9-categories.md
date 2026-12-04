@@ -1,5 +1,9 @@
 # SCRUM-9: Create and edit product categories
 
+The integration notes below describe the original SCRUM-9 delivery. SCRUM-22
+mounts this page in the authenticated layout and uses the shared Axios client.
+See the [current browser verification steps](../frontend/README.md#verify-the-authenticated-catalog-with-mysql).
+
 ## Scope and API contract
 
 This feature lists categories, creates categories, and edits category names.

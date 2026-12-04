@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Category } from '../services/categories'
-import { ProductApiError } from '../services/products'
+import { CatalogApiError } from '../services/catalogRequest'
 import type { ProductInput } from '../services/products'
 
 interface ProductFormProps {
@@ -77,11 +77,11 @@ export default function ProductForm({ categories, onSave }: ProductFormProps) {
       })
       form.reset()
     } catch (error) {
-      if (error instanceof ProductApiError && Object.keys(error.errors).length) {
+      if (error instanceof CatalogApiError && Object.keys(error.errors).length) {
         setErrors(Object.fromEntries(Object.entries(error.errors).map(([field, messages]) => [field, messages[0]])))
         setRequestError('Review the highlighted fields and try again.')
       } else {
-        setRequestError(error instanceof ProductApiError ? error.message : 'Could not save the product. Please try again.')
+        setRequestError(error instanceof CatalogApiError ? error.message : 'Could not save the product. Please try again.')
       }
     } finally {
       pending.current = false

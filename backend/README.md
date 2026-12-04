@@ -88,6 +88,26 @@ Backend URL: http://127.0.0.1:8000
 - Pull the latest changes before starting work.
 - Follow the team's Git branch and Pull Request workflow.
 
+## Catalog lookup for POS
+
+Use authenticated `GET /api/products` for the active catalog, or add an optional
+`search` query parameter to match a substring in the name, SKU, or barcode.
+Blank search returns the default list. Responses contain `{ message, data }`,
+where `data` is an array ordered by ascending product ID. Soft-deleted products
+are excluded.
+
+| Field | JSON type | Use in POS |
+| --- | --- | --- |
+| `id` | integer | Stable product identifier for a cart line |
+| `name` | string | Display name |
+| `sku` | string | Catalog identifier |
+| `barcode` | string or null | Optional identifier. Keep it as a string to preserve leading zeroes. |
+| `selling_price` | string | Two-decimal display price, such as `"20.00"` |
+| `quantity` | integer | Available stock at the time of lookup |
+
+This lookup supports a cart preview. Checkout remains responsible for authoritative
+prices and quantities.
+
 ## Stock In API
 
 Run `php artisan migrate` before using receipt retry protection. The new migration preserves existing stock movements.
