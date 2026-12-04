@@ -13,6 +13,7 @@ class Sale extends Model
         'total_amount',
         'payment_method',
         'status',
+        'idempotency_key',
     ];
 
     protected function casts(): array

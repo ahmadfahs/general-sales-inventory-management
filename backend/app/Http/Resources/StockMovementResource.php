@@ -14,8 +14,8 @@ class StockMovementResource extends JsonResource
             'id' => $this->id,
             'type' => $this->type,
             'quantity' => $this->quantity,
-            'quantity_before' => $this->quantity_before,
-            'quantity_after' => $this->quantity_after,
+            'quantity_before' => $this->before_quantity,
+            'quantity_after' => $this->after_quantity,
             'created_at' => $this->created_at?->toIso8601String(),
             'product' => $this->product ? [
                 'id' => $this->product->id,

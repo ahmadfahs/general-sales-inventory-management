@@ -1,0 +1,337 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Models\Product;
+use App\Models\Category;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SaleCheckoutTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_authenticated_user_can_complete_a_sale(): void
+    {
+        $user = User::factory()->create();
+
+        $category = Category::factory()->create();
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'selling_price' => 10,
+            'quantity' => 10,
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+                'items' => [
+                    [
+                        'product_id' => $product->id,
+                        'quantity' => 2,
+                    ],
+                ],
+                'payment_method' => 'CASH',
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('message', 'Sale completed successfully.')
+            ->assertJsonPath('data.payment_method', 'CASH')
+            ->assertJsonPath('data.total_amount', '20.00');
+
+        $this->assertDatabaseHas('sales', [
+            'user_id' => $user->id,
+            'total_amount' => 20,
+            'payment_method' => 'CASH',
+            'status' => 'COMPLETED',
+        ]);
+
+        $this->assertDatabaseHas('sale_items', [
+            'product_id' => $product->id,
+            'quantity' => 2,
+            'unit_price' => 10,
+            'subtotal' => 20,
+        ]);
+
+        $this->assertDatabaseHas('stock_movements', [
+        'product_id' => $product->id,
+        'user_id' => $user->id,
+        'type' => 'SALE',
+        'quantity' => 2,
+        'before_quantity' => 10,
+        'after_quantity' => 8,
+        'reason' => 'Stock deducted after sale',
+        'reference_type' => 'sale',
+        ]);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'quantity' => 8,
+        ]);
+    }
+
+
+
+    public function test_checkout_rejects_quantity_greater_than_available_stock(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'selling_price' => 10,
+            'quantity' => 3,
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'items' => [
+                    [
+                        'product_id' => $product->id,
+                        'quantity' => 5,
+                    ],
+                ],
+                'payment_method' => 'CASH',
+            ]);
+
+        $response->assertUnprocessable();
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'quantity' => 3,
+        ]);
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('sale_items', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+
+
+    public function test_checkout_rejects_zero_and_negative_quantities(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'selling_price' => 10,
+            'quantity' => 10,
+        ]);
+
+        foreach ([0, -2] as $quantity) {
+            $response = $this->actingAs($user, 'sanctum')
+                ->postJson('/api/sales', [
+                    'items' => [
+                        [
+                            'product_id' => $product->id,
+                            'quantity' => $quantity,
+                        ],
+                    ],
+                    'payment_method' => 'CASH',
+                ]);
+
+            $response->assertUnprocessable();
+        }
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'quantity' => 10,
+        ]);
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('sale_items', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    
+
+    public function test_unauthenticated_user_cannot_complete_a_sale(): void
+    {
+        $response = $this->postJson('/api/sales', [
+            'items' => [
+                [
+                    'product_id' => 1,
+                    'quantity' => 1,
+                ],
+            ],
+            'payment_method' => 'CASH',
+        ]);
+
+        $response->assertUnauthorized();
+
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+   
+
+    public function test_checkout_rejects_invalid_payment_method(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'selling_price' => 10,
+            'quantity' => 10,
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'items' => [
+                    [
+                        'product_id' => $product->id,
+                        'quantity' => 1,
+                    ],
+                ],
+                'payment_method' => 'BITCOIN',
+            ]);
+
+        $response->assertUnprocessable();
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'quantity' => 10,
+        ]);
+    }
+
+    
+
+    public function test_checkout_rejects_duplicate_product_ids(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'selling_price' => 10,
+            'quantity' => 10,
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'items' => [
+                    ['product_id' => $product->id, 'quantity' => 1],
+                    ['product_id' => $product->id, 'quantity' => 2],
+                ],
+                'payment_method' => 'CASH',
+            ]);
+
+        $response->assertUnprocessable();
+
+        $this->assertDatabaseCount('sales', 0);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'quantity' => 10,
+        ]);
+    }
+
+
+    public function test_checkout_rejects_nonexistent_product(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'items' => [
+                    ['product_id' => 999999, 'quantity' => 1],
+                ],
+                'payment_method' => 'CASH',
+            ]);
+
+        $response->assertUnprocessable();
+
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_checkout_rejects_empty_items_array(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'items' => [],
+                'payment_method' => 'CASH',
+            ]);
+
+        $response->assertUnprocessable();
+
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+
+    public function test_sale_item_keeps_original_price_after_product_price_changes(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'selling_price' => 10,
+            'quantity' => 10,
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+                'items' => [
+                    ['product_id' => $product->id, 'quantity' => 2],
+                ],
+                'payment_method' => 'CASH',
+            ]);
+
+        $response->assertCreated();
+
+        $saleItem = \App\Models\SaleItem::firstOrFail();
+
+        $product->update(['selling_price' => 15]);
+
+        $this->assertEquals('10.00', $saleItem->fresh()->unit_price);
+        $this->assertEquals('15.00', $product->fresh()->selling_price);
+    }
+
+    public function test_same_idempotency_key_does_not_create_duplicate_sale(): void
+{
+    $user = User::factory()->create();
+
+    $product = Product::factory()->create([
+        'quantity' => 10,
+        'selling_price' => 50,
+    ]);
+
+    $key = (string) \Illuminate\Support\Str::uuid();
+
+    $payload = [
+        'items' => [
+            [
+                'product_id' => $product->id,
+                'quantity' => 2,
+            ],
+        ],
+        'payment_method' => 'CASH',
+        'idempotency_key' => $key,
+    ];
+
+    $this->actingAs($user)
+        ->postJson('/api/sales', $payload)
+        ->assertCreated();
+
+    $this->actingAs($user)
+        ->postJson('/api/sales', $payload)
+        ->assertOk();
+
+    $this->assertDatabaseCount('sales', 1);
+    $this->assertDatabaseCount('sale_items', 1);
+    $this->assertDatabaseCount('stock_movements', 1);
+
+    $this->assertDatabaseHas('products', [
+        'id' => $product->id,
+        'quantity' => 8,
+    ]);
+}
+
+}

@@ -43,8 +43,8 @@ class StockInTest extends TestCase
             'user_id' => $user->id,
             'type' => 'stock_in',
             'quantity' => 5,
-            'quantity_before' => 10,
-            'quantity_after' => 15,
+            'before_quantity' => 10,
+            'after_quantity' => 15,
         ]);
     }
     public function test_invalid_quantity_is_rejected(): void
