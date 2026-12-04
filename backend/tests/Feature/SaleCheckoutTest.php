@@ -334,4 +334,51 @@ class SaleCheckoutTest extends TestCase
     ]);
 }
 
+
+    public function test_checkout_rolls_back_all_changes_when_stock_movement_creation_fails(): void
+{
+    $user = User::factory()->create();
+    $category = Category::factory()->create();
+
+    $product = Product::factory()->create([
+        'category_id' => $category->id,
+        'selling_price' => 10,
+        'quantity' => 10,
+    ]);
+
+    // Force stock movement creation to fail.
+    \App\Models\StockMovement::creating(function () {
+        throw new \RuntimeException('Simulated stock movement failure.');
+    });
+
+    try {
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+                'items' => [
+                    [
+                        'product_id' => $product->id,
+                        'quantity' => 2,
+                    ],
+                ],
+                'payment_method' => 'CASH',
+            ]);
+    } catch (\RuntimeException $exception) {
+        $this->assertEquals(
+            'Simulated stock movement failure.',
+            $exception->getMessage()
+        );
+    }
+
+    $this->assertDatabaseCount('sales', 0);
+    $this->assertDatabaseCount('sale_items', 0);
+    $this->assertDatabaseCount('stock_movements', 0);
+
+    $this->assertDatabaseHas('products', [
+        'id' => $product->id,
+        'quantity' => 10,
+    ]);
+}
+
+
 }
