@@ -40,6 +40,8 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
   const [listRequest, setListRequest] = useState<ListRequest>({ term: '', delay: 0 })
   const [listResult, setListResult] = useState<ListResult | null>(null)
   const [success, setSuccess] = useState('')
+  const [editing, setEditing] = useState<Product | undefined>()
+  const [savingProduct, setSavingProduct] = useState(false)
 
   // Load categories independently so search retries do not reset the create form.
   useEffect(() => {
@@ -108,15 +110,22 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
   }
 
   async function saveProduct(input: ProductInput) {
+    setSavingProduct(true)
     setSuccess('')
     try {
-      const product = await api.create(input)
-      // Let Laravel decide whether the new product belongs in the current results.
+      // Saving a blank edit field explicitly clears it. Creation still omits blank barcodes.
+      const product = editing
+        ? await api.update(editing.id, { ...input, barcode: input.barcode ?? null })
+        : await api.create(input)
+      // Laravel decides whether the saved product still belongs in the current results.
       refreshProducts()
-      setSuccess(`${product.name} was added to the catalog.`)
+      setSuccess(editing ? `${product.name} was updated.` : `${product.name} was added to the catalog.`)
+      if (editing) setEditing(undefined)
     } catch (error) {
       if (error instanceof CatalogApiError && error.status === 401) expire?.()
       throw error
+    } finally {
+      setSavingProduct(false)
     }
   }
 
@@ -141,7 +150,16 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
           }}>Retry loading categories</button>
         </>
       )}
-      {categoryState.status === 'ready' && <ProductForm categories={categoryState.categories} onSave={saveProduct} />}
+      {/* Key the form by product so another row never inherits the previous draft. */}
+      {categoryState.status === 'ready' && (
+        <ProductForm
+          key={editing?.id ?? 'create'}
+          categories={categoryState.categories}
+          product={editing}
+          onSave={saveProduct}
+          onCancel={() => setEditing(undefined)}
+        />
+      )}
       <div className="catalog-search">
         <label>
           Search by name, SKU, or barcode
@@ -173,6 +191,7 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
                     <th scope="col">Selling price</th>
                     <th scope="col">Stock</th>
                     <th scope="col">Minimum stock</th>
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -186,6 +205,17 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
                       <td>{product.selling_price}</td>
                       <td>{product.quantity}</td>
                       <td>{product.minimum_stock_level}</td>
+                      <td>
+                        <button
+                          type="button"
+                          aria-label={`Edit ${product.name} (${product.sku})`}
+                          disabled={savingProduct || editing?.id === product.id || categoryState.status !== 'ready'}
+                          onClick={() => {
+                            setSuccess('')
+                            setEditing(product)
+                          }}
+                        >Edit</button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

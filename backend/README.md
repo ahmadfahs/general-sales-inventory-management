@@ -108,6 +108,45 @@ are excluded.
 This lookup supports a cart preview. Checkout remains responsible for authoritative
 prices and quantities.
 
+## Update a product
+
+`PUT /api/products/{product}` requires a signed-in Sanctum session and normal
+CSRF protection for SPA writes. Send all six required catalog fields. The
+optional `barcode` stays unchanged if omitted. Send `"barcode": null` to clear
+it, or send a string such as `"000742"` to retain its leading zeroes.
+
+Example request for `PUT /api/products/8`:
+
+```json
+{
+  "name": "USB microphone",
+  "category_id": 7,
+  "sku": "MIC-22",
+  "barcode": null,
+  "cost_price": "12.50",
+  "selling_price": "18.75",
+  "minimum_stock_level": 8
+}
+```
+
+A successful update returns HTTP 200 and the complete product in the existing
+`{ "message": "Product updated successfully.", "data": { ... } }` envelope.
+The response includes the product ID, current available quantity, description,
+and timestamps along with its catalog fields. Updates accept the same price,
+category, and minimum stock rules as creation. A product can keep its own SKU
+or barcode. Identifiers held by other products remain reserved after soft
+deletion. A guest gets `401`; a missing or deleted product gets `404`; and
+invalid fields return `422` with Laravel field errors.
+
+Only the six required fields and optional barcode are writable. Stock changes
+still go through inventory, and editing a current price leaves existing sale
+prices and totals in their original records.
+
+For a future concurrency check, use two independent connections to an isolated
+MySQL schema to run a catalog edit and a Stock In receipt against the same
+product. Check the final catalog values, stock quantity, and movement count.
+The automated tests simulate competing changes around the update boundary.
+
 ## Stock In API
 
 Run `php artisan migrate` before using receipt retry protection. The new migration preserves existing stock movements.
