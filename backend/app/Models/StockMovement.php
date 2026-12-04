@@ -16,6 +16,9 @@ class StockMovement extends Model
         'quantity_after',
         'receipt_id',
         'receipt_response',
+        'submission_id',
+        'submission_response',
+        'reason',
     ];
 
     protected function casts(): array
@@ -27,6 +30,7 @@ class StockMovement extends Model
             'quantity_before' => 'integer',
             'quantity_after' => 'integer',
             'receipt_response' => 'array',
+            'submission_response' => 'array',
         ];
     }
 

@@ -13,6 +13,7 @@ class StockMovementResource extends JsonResource
         return [
             'id' => $this->id,
             'type' => $this->type,
+            'reason' => $this->reason,
             'quantity' => $this->quantity,
             'quantity_before' => $this->quantity_before,
             'quantity_after' => $this->quantity_after,

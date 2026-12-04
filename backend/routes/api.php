@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StockInController;
+use App\Http\Controllers\StockOutController;
 use App\Http\Controllers\StockMovementController;
 
 
@@ -59,4 +60,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/stock-in', [StockInController::class, 'store'])
     ->name('stock-in.store');
+
+    Route::post('/stock-out', [StockOutController::class, 'store'])
+        ->name('stock-out.store');
 });
