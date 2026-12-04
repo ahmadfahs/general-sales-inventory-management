@@ -11,6 +11,7 @@ import StoreIllustration from './StoreIllustration'
 
 interface LoginPageProps {
   onSuccess: (user: User) => void
+  sessionExpired?: boolean
 }
 
 interface LoginFormValues {
@@ -23,7 +24,7 @@ type LoginFormErrors = Partial<Record<keyof LoginFormValues, string>>
 const EMPTY_VALUES: LoginFormValues = { email: '', password: '' }
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export default function LoginPage({ onSuccess }: LoginPageProps) {
+export default function LoginPage({ onSuccess, sessionExpired = false }: LoginPageProps) {
   const [values, setValues] = useState<LoginFormValues>(EMPTY_VALUES)
   const [errors, setErrors] = useState<LoginFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -133,6 +134,7 @@ export default function LoginPage({ onSuccess }: LoginPageProps) {
           <p className="mt-4 border-b border-line pb-4 text-sm text-ink/80">
             Enter your account details to continue to your store.
           </p>
+          {sessionExpired && <p role="alert" className="mt-4 text-sm text-danger">Your session expired. Sign in again to continue.</p>}
 
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
             {formError && (
