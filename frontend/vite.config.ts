@@ -1,10 +1,15 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react' // keep whatever your file already imports here
 import tailwindcss from '@tailwindcss/vite' // new: the Tailwind plugin
 
 export default defineConfig({
   // Tailwind must be listed as a plugin so Vite can generate the CSS classes.
   plugins: [react(), tailwindcss()],
+  test: {
+    environment: 'jsdom',
+    include: ['tests/**/*.test.tsx'],
+    restoreMocks: true,
+  },
   server: {
     // Fixed port. Laravel Sanctum trusts one exact frontend address,
     // so Vite must fail loudly instead of silently moving to 5174.
