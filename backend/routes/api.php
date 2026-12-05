@@ -54,6 +54,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
    
     // Stock In management
+    Route::get('/inventory/movement-products', [StockMovementController::class, 'products'])
+        ->name('inventory.movements.products');
+
     Route::get('/inventory/movements', [StockMovementController::class, 'index'])
         ->name('inventory.movements.index');
 

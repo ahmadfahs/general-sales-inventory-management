@@ -8,6 +8,7 @@ test('history requests the selected page with session cookies and preserves save
   const original = api.defaults.adapter
   const controller = new AbortController()
   const page = { data: [{ id: 42, type: 'stock_in', quantity: 5, quantity_before: 10, quantity_after: 15,
+    reference: 'receipt-42',
     created_at: '2026-12-02T12:00:00+00:00', product: { id: 7, name: 'Keyboard', sku: 'KEY-7', deleted: true },
     user: { id: 1, name: 'Employee' } }], meta: { current_page: 2, last_page: 2, per_page: 25, total: 26 } }
   api.defaults.adapter = async (config) => {
@@ -19,8 +20,20 @@ test('history requests the selected page with session cookies and preserves save
     return { data: page, status: 200, statusText: 'OK', headers: {}, config }
   }
   try {
-    assert.deepEqual(await listStockMovements(2, controller.signal), page)
+    assert.deepEqual(await listStockMovements(2, {}, controller.signal), page)
   } finally { api.defaults.adapter = original }
+})
+
+test('history requests send all selected filters with the requested page', async () => {
+  const original = api.defaults.adapter
+  const filters = { product_id: 7, type: 'stock_in', from_date: '2026-12-01', to_date: '2026-12-03' }
+  const page = { data: [], meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 } }
+  api.defaults.adapter = async (config) => {
+    assert.deepEqual(config.params, { page: 1, ...filters })
+    return { data: page, status: 200, statusText: 'OK', headers: {}, config }
+  }
+  try { assert.deepEqual(await listStockMovements(1, filters), page) }
+  finally { api.defaults.adapter = original }
 })
 
 test('empty history starts on page one and preserves pagination metadata', async () => {
