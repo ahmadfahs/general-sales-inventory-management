@@ -54,12 +54,12 @@ class StockOutController extends Controller
                 ]);
 
                 $receipt = [
-                    'message' => 'Stock removed successfully.',
-                    'product' => $product->name,
-                    'before_quantity' => $before,
-                    'quantity_removed' => $removed,
-                    'after_quantity' => $after,
-                    'movement_id' => $movement->id,
+                'message' => 'Stock removed successfully.',
+                'product' => $product->name,
+                'quantity_before' => $before,
+                'quantity_removed' => $removed,
+                'quantity_after' => $after,
+                'movement_id' => $movement->id,
                 ];
                 $movement->submission_response = $receipt;
                 $movement->save();

@@ -24,7 +24,7 @@ class StockOutTest extends TestCase
         $this->assertSame(7, $product->fresh()->quantity);
         $this->assertDatabaseHas('stock_movements', [
             'product_id' => $product->id, 'user_id' => $user->id, 'type' => 'stock_out',
-            'quantity' => 3, 'quantity_before' => 10, 'quantity_after' => 7, 'reason' => 'Damaged',
+            'quantity' => 3, 'before_quantity' => 10, 'after_quantity' => 7, 'reason' => 'Damaged',
         ]);
     }
 

@@ -26,10 +26,6 @@ return new class extends Migration
             $table->unsignedInteger('before_quantity');
             $table->unsignedInteger('after_quantity');
 
-            // Stock In idempotency
-            $table->uuid('receipt_id')->nullable()->unique();
-            $table->json('receipt_response')->nullable();
-
             // Stock Out idempotency
             $table->uuid('submission_id')->nullable()->unique();
             $table->json('submission_response')->nullable();

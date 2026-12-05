@@ -33,12 +33,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy']);
 
+    // Sales
     Route::post('/sales', [SaleController::class, 'store'])
         ->name('sales.store');
 
-    // Owner authorization and input validation are enforced by StoreEmployeeRequest.
+    // Users
     Route::post('/users', [UserController::class, 'store']);
 
+    // Categories
     Route::get('/categories', [CategoryController::class, 'index'])
         ->name('categories.index');
 
@@ -48,6 +50,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/categories/{category}', [CategoryController::class, 'update'])
         ->name('categories.update');
 
+    // Products
     Route::get('/products', [ProductController::class, 'index'])
         ->name('products.index');
 
@@ -60,6 +63,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // Inventory movement history
     Route::get('/inventory/movements', [StockMovementController::class, 'index'])
         ->name('inventory.movements.index');
+
+    // Products available for the movement-history filter
+    Route::get('/inventory/movements/products', [StockMovementController::class, 'products'])
+        ->name('inventory.movements.products');
 
     // Stock In
     Route::post('/stock-in', [StockInController::class, 'store'])
