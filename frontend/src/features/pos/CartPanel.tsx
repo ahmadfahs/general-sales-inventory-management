@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import type { Cart } from './cart.ts'
+import { cartTotalCents, formatCents, lineSubtotalCents } from './cart.ts'
+
+interface CartPanelProps {
+  cart: Cart
+  onSetQuantity: (productId: number, quantity: number) => void
+  onDecrease: (productId: number) => void
+  onRemove: (productId: number) => void
+  onClear: () => void
+}
+
+/** Editable cart preview. All money values arrive as integer cents. */
+export default function CartPanel({ cart, onSetQuantity, onDecrease, onRemove, onClear }: CartPanelProps) {
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({})
+
+  function changeQuantity(productId: number, value: string) {
+    setQuantityDrafts((current) => ({ ...current, [productId]: value }))
+    if (!/^\d+$/.test(value)) return
+    const quantity = Number(value)
+    if (!Number.isSafeInteger(quantity) || quantity < 1) return
+    onSetQuantity(productId, quantity)
+    setQuantityDrafts((current) => {
+      const next = { ...current }
+      delete next[productId]
+      return next
+    })
+  }
+
+  return (
+    <section aria-labelledby="pos-cart-heading" className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 id="pos-cart-heading" className="text-xl font-bold">Cart</h2>
+        <button type="button" onClick={() => {
+          setQuantityDrafts({})
+          onClear()
+        }} disabled={cart.length === 0}
+          className="text-sm font-semibold text-danger underline disabled:cursor-not-allowed disabled:opacity-50">
+          Clear cart
+        </button>
+      </div>
+
+      {cart.length === 0 ? (
+        <p role="status" className="rounded-xl bg-page px-4 py-6 text-center text-sm text-muted">Your cart is empty.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {cart.map((line) => {
+            const draft = quantityDrafts[line.productId]
+            const draftIsInvalid = draft !== undefined
+              && (!/^\d+$/.test(draft) || !Number.isSafeInteger(Number(draft)) || Number(draft) < 1)
+            return (
+              <li key={line.productId} className="space-y-3 py-4 first:pt-0 last:pb-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold">{line.name}</h3>
+                    <p className="mt-1 text-sm text-muted">Unit price: {formatCents(line.unitPriceCents)}</p>
+                  </div>
+                  <button type="button" onClick={() => {
+                    setQuantityDrafts((current) => {
+                      const next = { ...current }
+                      delete next[line.productId]
+                      return next
+                    })
+                    onRemove(line.productId)
+                  }}
+                    aria-label={`Remove ${line.name} from cart`} className="text-sm font-semibold text-danger underline">
+                    Remove
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => {
+                      setQuantityDrafts((current) => {
+                        const next = { ...current }
+                        delete next[line.productId]
+                        return next
+                      })
+                      onDecrease(line.productId)
+                    }} disabled={line.quantity <= 1}
+                      aria-label={`Decrease ${line.name} quantity`}
+                      className="h-9 w-9 rounded-lg border border-line text-lg font-semibold disabled:opacity-40">−</button>
+                    <label className="sr-only" htmlFor={`pos-quantity-${line.productId}`}>Quantity for {line.name}</label>
+                    <input
+                      id={`pos-quantity-${line.productId}`}
+                      type="text"
+                      inputMode="numeric"
+                      value={draft ?? String(line.quantity)}
+                      onChange={(event) => changeQuantity(line.productId, event.target.value)}
+                      aria-invalid={draftIsInvalid || undefined}
+                      aria-describedby={draftIsInvalid ? `pos-quantity-error-${line.productId}` : undefined}
+                      className="h-9 w-16 rounded-lg border border-line text-center"
+                    />
+                    <button type="button" onClick={() => {
+                      setQuantityDrafts((current) => {
+                        const next = { ...current }
+                        delete next[line.productId]
+                        return next
+                      })
+                      onSetQuantity(line.productId, line.quantity + 1)
+                    }} disabled={line.quantity === Number.MAX_SAFE_INTEGER}
+                      aria-label={`Increase ${line.name} quantity`}
+                      className="h-9 w-9 rounded-lg border border-line text-lg font-semibold">+</button>
+                  </div>
+                  <p className="text-sm font-semibold">Subtotal: {formatCents(lineSubtotalCents(line))}</p>
+                </div>
+                {draftIsInvalid && <p id={`pos-quantity-error-${line.productId}`} role="alert" className="text-sm text-danger">Enter a positive whole number.</p>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-lg font-bold">
+        <span>Preview total</span>
+        <span>{formatCents(cartTotalCents(cart))}</span>
+      </div>
+      <p className="mt-2 text-xs text-muted">Final prices and totals are calculated by Laravel during checkout.</p>
+    </section>
+  )
+}
