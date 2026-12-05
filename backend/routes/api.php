@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -8,9 +9,9 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StockInController;
+use App\Http\Controllers\StockOutController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\SaleController;
-
 
 Route::get('/health', function () {
     return response()->json([
@@ -31,6 +32,9 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy']);
+
+    Route::post('/sales', [SaleController::class, 'store'])
+        ->name('sales.store');
 
     // Owner authorization and input validation are enforced by StoreEmployeeRequest.
     Route::post('/users', [UserController::class, 'store']);
@@ -53,17 +57,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/products/{product}', [ProductController::class, 'update'])
         ->name('products.update');
 
-   
-    // Stock In management
+    // Inventory movement history
     Route::get('/inventory/movements', [StockMovementController::class, 'index'])
         ->name('inventory.movements.index');
 
+    // Stock In
     Route::post('/stock-in', [StockInController::class, 'store'])
-    ->name('stock-in.store');
+        ->name('stock-in.store');
 
-    // Sale management
-    Route::post('/sales', [SaleController::class, 'store'])
-        ->name('sales.store');
-    Route::post('/sales', [SaleController::class, 'store'])
-    ->name('sales.store');
+    // Stock Out
+    Route::post('/stock-out', [StockOutController::class, 'store'])
+        ->name('stock-out.store');
 });

@@ -9,9 +9,10 @@ class StockMovementResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        // Explicit fields keep receipt retry data and private account/product details out of history.
+        // The receipt ID is a useful transaction reference; the stored retry response stays private.
         return [
             'id' => $this->id,
+            'reference' => $this->receipt_id,
             'type' => $this->type,
             'quantity' => $this->quantity,
             'quantity_before' => $this->before_quantity,

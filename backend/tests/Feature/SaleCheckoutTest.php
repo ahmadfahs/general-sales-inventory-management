@@ -381,4 +381,49 @@ class SaleCheckoutTest extends TestCase
 }
 
 
+public function test_checkout_rejects_a_product_that_was_soft_deleted_after_being_added_to_cart(): void
+{
+    $user = User::factory()->create();
+
+    $category = Category::factory()->create();
+
+    $product = Product::factory()->create([
+        'category_id' => $category->id,
+        'selling_price' => 10,
+        'quantity' => 10,
+    ]);
+
+    // Simulate the product being deleted after it was added to the cart.
+    $product->delete();
+
+    $response = $this->actingAs($user, 'sanctum')
+        ->postJson('/api/sales', [
+            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+            'items' => [
+                [
+                    'product_id' => $product->id,
+                    'quantity' => 2,
+                ],
+            ],
+            'payment_method' => 'CASH',
+        ]);
+
+    $response->assertStatus(422);
+
+    $this->assertDatabaseCount('sales', 0);
+    $this->assertDatabaseCount('sale_items', 0);
+    $this->assertDatabaseCount('stock_movements', 0);
+
+    $this->assertDatabaseHas('products', [
+        'id' => $product->id,
+        'quantity' => 10,
+    ]);
+
+    $this->assertSoftDeleted('products', [
+        'id' => $product->id,
+    ]);
+}
+
+
+
 }
