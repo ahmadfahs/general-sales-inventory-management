@@ -11,10 +11,18 @@ interface ProductSearchPanelProps {
   state: ProductSearchState
   onRetry: () => void
   onAdd: (product: Product) => void
+  addingDisabled?: boolean
 }
 
 /** Search field and selectable product results. */
-export default function ProductSearchPanel({ input, onInputChange, state, onRetry, onAdd }: ProductSearchPanelProps) {
+export default function ProductSearchPanel({
+  input,
+  onInputChange,
+  state,
+  onRetry,
+  onAdd,
+  addingDisabled = false,
+}: ProductSearchPanelProps) {
   return (
     <section aria-labelledby="pos-search-heading" className="rounded-2xl border border-line bg-white p-5 shadow-sm">
       <h2 id="pos-search-heading" className="mb-4 text-xl font-bold">Find products</h2>
@@ -54,7 +62,7 @@ export default function ProductSearchPanel({ input, onInputChange, state, onRetr
                   </p>
                   <p className="mt-1 text-sm">Price: {formatCents(priceToCents(product.selling_price))} · Available: {product.quantity}</p>
                 </div>
-                <Button onClick={() => onAdd(product)} aria-label={`Add ${product.name} to cart`}>Add to cart</Button>
+                <Button disabled={addingDisabled} onClick={() => onAdd(product)} aria-label={`Add ${product.name} to cart`}>Add to cart</Button>
               </li>
             ))}
           </ul>

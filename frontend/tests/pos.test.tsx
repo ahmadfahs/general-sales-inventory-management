@@ -4,6 +4,8 @@ import type { AxiosResponse } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { api } from '../src/api/client.ts'
+import { SalesApiError } from '../src/services/sales.ts'
+import type { Sale, SalesApi } from '../src/services/sales.ts'
 import type { Product } from '../src/services/products.ts'
 import App from '../src/App.tsx'
 import PosPage from '../src/features/pos/PosPage.tsx'
@@ -17,8 +19,11 @@ const keyboard: Product = {
   ...mouse, id: 2, name: 'Keyboard', sku: 'K-2', barcode: null, selling_price: '42.50', quantity: 8,
 }
 
-function renderPos(list: (signal?: AbortSignal, search?: string) => Promise<Product[]>) {
-  return render(<MemoryRouter><PosPage productApi={{ list }} /></MemoryRouter>)
+function renderPos(
+  list: (signal?: AbortSignal, search?: string) => Promise<Product[]>,
+  checkoutApi?: Pick<SalesApi, 'create'>,
+) {
+  return render(<MemoryRouter><PosPage productApi={{ list }} checkoutApi={checkoutApi} /></MemoryRouter>)
 }
 
 async function searchFor(term: string) {
@@ -81,7 +86,7 @@ describe('POS search and cart', () => {
     const mouseQuantity = screen.getByLabelText('Quantity for Mouse') as HTMLInputElement
     expect(mouseQuantity.value).toBe('2')
     expect(screen.getByText('Subtotal: 39.98')).toBeTruthy()
-    expect(screen.getByText('39.98')).toBeTruthy()
+    expect(screen.getAllByText('39.98').length).toBeGreaterThan(0)
 
     fireEvent.click(screen.getByRole('button', { name: 'Increase Mouse quantity' }))
     expect((screen.getByLabelText('Quantity for Mouse') as HTMLInputElement).value).toBe('3')
@@ -89,13 +94,13 @@ describe('POS search and cart', () => {
     expect((screen.getByLabelText('Quantity for Mouse') as HTMLInputElement).value).toBe('2')
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Keyboard to cart' }))
-    expect(screen.getByText('Preview total')).toBeTruthy()
+    expect(screen.getByText('Cart total')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Remove Mouse from cart' }))
     expect(screen.queryByLabelText('Quantity for Mouse')).toBeNull()
     expect(screen.getByLabelText('Quantity for Keyboard')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Clear cart' }))
     expect(screen.getByText('Your cart is empty.')).toBeTruthy()
-    expect(screen.getByText('0.00')).toBeTruthy()
+    expect(screen.getAllByText('0.00').length).toBeGreaterThan(0)
   })
 
   it('keeps invalid quantity drafts out of cart state until a positive whole number is entered', async () => {
@@ -104,7 +109,7 @@ describe('POS search and cart', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add Mouse to cart' }))
     const quantity = screen.getByLabelText('Quantity for Mouse') as HTMLInputElement
     fireEvent.change(quantity, { target: { value: '1.5' } })
-    expect(screen.getByRole('alert').textContent).toContain('positive whole number')
+    expect(screen.getByText('Enter a positive whole number.')).toBeTruthy()
     expect(screen.getByText('Subtotal: 19.99')).toBeTruthy()
     fireEvent.change(quantity, { target: { value: '4' } })
     expect((screen.getByLabelText('Quantity for Mouse') as HTMLInputElement).value).toBe('4')
@@ -122,6 +127,128 @@ describe('POS search and cart', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByText('Subtotal: 19.99')).toBeTruthy()
     expect(screen.getByLabelText('Quantity for Mouse')).toBeTruthy()
+  })
+})
+
+describe('POS checkout', () => {
+  afterEach(() => cleanup())
+
+  async function addMouse() {
+    await searchFor('mouse')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Mouse to cart' }))
+  }
+
+  it('offers CASH, CARD, and OTHER payment selection and blocks an empty cart', () => {
+    const create = vi.fn()
+    renderPos(vi.fn().mockResolvedValue([]), { create })
+
+    expect(screen.getByRole('radio', { name: 'Cash' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Card' })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Other' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Complete Sale' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText('Add at least one item to complete the sale.')).toBeTruthy()
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('sends only the selected payment method and product IDs with quantities', async () => {
+    const create = vi.fn().mockResolvedValue({
+      sale_number: 'SALE-PAYLOAD', total_amount: '82.48', payment_method: 'CARD', status: 'COMPLETED',
+      items: [
+        { product_id: 1, product_name: 'Mouse', quantity: 2, unit_price: '19.99', subtotal: '39.98' },
+        { product_id: 2, product_name: 'Keyboard', quantity: 1, unit_price: '42.50', subtotal: '42.50' },
+      ],
+    } satisfies Sale)
+    renderPos(vi.fn().mockResolvedValue([mouse, keyboard]), { create })
+    await searchFor('products')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Mouse to cart' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add Mouse to cart' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add Keyboard to cart' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Card' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+    expect(create).toHaveBeenCalledWith({
+      payment_method: 'CARD',
+      items: [{ product_id: 1, quantity: 2 }, { product_id: 2, quantity: 1 }],
+    })
+    expect(JSON.stringify(create.mock.calls[0][0])).not.toMatch(/price|total/i)
+  })
+
+  it('shows loading and prevents duplicate submissions while checkout is pending', async () => {
+    let finish!: (sale: Sale) => void
+    const create = vi.fn(() => new Promise<Sale>((resolve) => { finish = resolve }))
+    renderPos(vi.fn().mockResolvedValue([mouse]), { create })
+    await addMouse()
+    fireEvent.click(screen.getByRole('radio', { name: 'Cash' }))
+    const button = screen.getByRole('button', { name: 'Complete Sale' })
+    fireEvent.click(button)
+    // The first click begins submission; the button is disabled immediately afterwards.
+    fireEvent.click(button)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(button.hasAttribute('disabled')).toBe(true)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    finish({
+      sale_number: 'SALE-001', total_amount: '19.99', payment_method: 'CASH', status: 'COMPLETED',
+      items: [{ product_id: 1, product_name: 'Mouse', quantity: 1, unit_price: '19.99', subtotal: '19.99' }],
+    })
+    expect(await screen.findByText(/Sale number:/)).toBeTruthy()
+  })
+
+  it('shows the saved sale details and clears the cart only after success', async () => {
+    const create = vi.fn().mockResolvedValue({
+      sale_number: 'SALE-204', total_amount: '20.50', payment_method: 'OTHER', status: 'COMPLETED',
+      items: [{ product_id: 1, product_name: 'Mouse', quantity: 1, unit_price: '20.50', subtotal: '20.50' }],
+    } satisfies Sale)
+    renderPos(vi.fn().mockResolvedValue([mouse]), { create })
+    await addMouse()
+    fireEvent.click(screen.getByRole('radio', { name: 'Other' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+
+    expect(await screen.findByText('SALE-204')).toBeTruthy()
+    expect(screen.getAllByText('20.50').length).toBeGreaterThan(0)
+    expect(screen.getByText('Payment method: OTHER')).toBeTruthy()
+    expect(screen.getByText('Your cart is empty.')).toBeTruthy()
+  })
+
+  it('preserves the cart and displays validation and insufficient-stock errors', async () => {
+    const create = vi.fn().mockRejectedValue(new SalesApiError('validation', 'Insufficient stock', {
+      items: ['Mouse: Only 0 units are available.'],
+    }))
+    renderPos(vi.fn().mockResolvedValue([mouse]), { create })
+    await addMouse()
+    fireEvent.click(screen.getByRole('radio', { name: 'Cash' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+
+    expect(await screen.findByText('Insufficient stock')).toBeTruthy()
+    expect(screen.getByText('Mouse: Only 0 units are available.')).toBeTruthy()
+    expect(screen.getByLabelText('Quantity for Mouse')).toBeTruthy()
+    expect(screen.getByText('Subtotal: 19.99')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Complete Sale' }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('preserves and locks the cart after an uncertain network outcome', async () => {
+    const create = vi.fn().mockRejectedValue(new SalesApiError('uncertain', 'The sale may already have been completed. Verify it before retrying.'))
+    renderPos(vi.fn().mockResolvedValue([mouse]), { create })
+    await addMouse()
+    fireEvent.click(screen.getByRole('radio', { name: 'Cash' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
+
+    expect(await screen.findByText('Checkout result is unconfirmed.')).toBeTruthy()
+    expect(screen.getByText(/This sale may already have been completed/)).toBeTruthy()
+    expect(screen.getByLabelText('Quantity for Mouse')).toBeTruthy()
+    const button = screen.getByRole('button', { name: 'Complete Sale' })
+    expect(button.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(button)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  it('blocks checkout while a quantity draft is invalid', async () => {
+    renderPos(vi.fn().mockResolvedValue([mouse]), { create: vi.fn() })
+    await addMouse()
+    fireEvent.change(screen.getByLabelText('Quantity for Mouse'), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Cash' }))
+    expect(screen.getByRole('button', { name: 'Complete Sale' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText('Correct the invalid cart quantity before checkout.')).toBeTruthy()
   })
 })
 
