@@ -59,10 +59,10 @@ function isSale(value: unknown): value is Sale {
 }
 
 export interface SalesApi {
-  create: (payload: CreateSalePayload) => Promise<Sale>
+  create: (payload: CreateSalePayload, idempotencyKey: string) => Promise<Sale>
 }
 
-export type SalesFailureKind = 'validation' | 'unauthenticated' | 'uncertain'
+export type SalesFailureKind = 'validation' | 'conflict' | 'unauthenticated' | 'uncertain'
 
 export class SalesApiError extends Error {
   constructor(kind: SalesFailureKind, message: string, fieldErrors: FieldErrors = {}) {
@@ -78,17 +78,30 @@ export class SalesApiError extends Error {
 
 /** Send only the documented checkout fields through the shared Sanctum client. */
 export const salesApi: SalesApi = {
-  async create(payload) {
+  async create(payload, idempotencyKey) {
     try {
       await ensureCsrfCookie()
-      const response = await api.post<SaleResponse>('/api/sales', payload)
+      const response = await api.post<SaleResponse>('/api/sales', payload, {
+        headers: { 'Idempotency-Key': idempotencyKey },
+      })
       const sale = response.data?.data
-      if (response.status !== 201 || !isSale(sale)) {
+      // A replay can return 200; a newly created sale returns 201. Both carry the receipt.
+      if ((response.status !== 200 && response.status !== 201) || !isSale(sale)) {
         throw new SalesApiError('uncertain', 'The sale may already have been completed. Verify it before retrying.')
       }
       return sale
     } catch (error) {
       if (error instanceof SalesApiError) throw error
+      if (typeof error === 'object' && error !== null && 'response' in error
+        && typeof error.response === 'object' && error.response !== null
+        && 'status' in error.response && error.response.status === 409) {
+        const message = 'data' in error.response && typeof error.response.data === 'object'
+          && error.response.data !== null && 'message' in error.response.data
+          && typeof error.response.data.message === 'string'
+          ? error.response.data.message
+          : 'This checkout key belongs to a different sale. Review the cart and try again.'
+        throw new SalesApiError('conflict', message)
+      }
       const apiError = toApiError(error)
       if (apiError.kind === 'unauthenticated') {
         throw new SalesApiError('unauthenticated', apiError.message)
