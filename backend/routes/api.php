@@ -61,6 +61,4 @@ Route::middleware('auth:sanctum')->group(function () {
     // Sale management
     Route::post('/sales', [SaleController::class, 'store'])
         ->name('sales.store');
-    Route::post('/sales', [SaleController::class, 'store'])
-    ->name('sales.store');
 });
