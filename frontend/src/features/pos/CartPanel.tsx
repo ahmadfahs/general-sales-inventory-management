@@ -8,23 +8,37 @@ interface CartPanelProps {
   onDecrease: (productId: number) => void
   onRemove: (productId: number) => void
   onClear: () => void
+  onInvalidQuantityChange: (invalid: boolean) => void
+  disabled?: boolean
 }
 
 /** Editable cart preview. All money values arrive as integer cents. */
-export default function CartPanel({ cart, onSetQuantity, onDecrease, onRemove, onClear }: CartPanelProps) {
+export default function CartPanel({
+  cart,
+  onSetQuantity,
+  onDecrease,
+  onRemove,
+  onClear,
+  onInvalidQuantityChange,
+  disabled = false,
+}: CartPanelProps) {
   const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({})
 
+  function updateQuantityDrafts(next: Record<number, string>) {
+    setQuantityDrafts(next)
+    onInvalidQuantityChange(Object.values(next).some((draft) =>
+      !/^\d+$/.test(draft) || !Number.isSafeInteger(Number(draft)) || Number(draft) < 1))
+  }
+
   function changeQuantity(productId: number, value: string) {
-    setQuantityDrafts((current) => ({ ...current, [productId]: value }))
+    updateQuantityDrafts({ ...quantityDrafts, [productId]: value })
     if (!/^\d+$/.test(value)) return
     const quantity = Number(value)
     if (!Number.isSafeInteger(quantity) || quantity < 1) return
     onSetQuantity(productId, quantity)
-    setQuantityDrafts((current) => {
-      const next = { ...current }
-      delete next[productId]
-      return next
-    })
+    const next = { ...quantityDrafts }
+    delete next[productId]
+    updateQuantityDrafts(next)
   }
 
   return (
@@ -32,9 +46,9 @@ export default function CartPanel({ cart, onSetQuantity, onDecrease, onRemove, o
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id="pos-cart-heading" className="text-xl font-bold">Cart</h2>
         <button type="button" onClick={() => {
-          setQuantityDrafts({})
+          updateQuantityDrafts({})
           onClear()
-        }} disabled={cart.length === 0}
+        }} disabled={cart.length === 0 || disabled}
           className="text-sm font-semibold text-danger underline disabled:cursor-not-allowed disabled:opacity-50">
           Clear cart
         </button>
@@ -56,13 +70,11 @@ export default function CartPanel({ cart, onSetQuantity, onDecrease, onRemove, o
                     <p className="mt-1 text-sm text-muted">Unit price: {formatCents(line.unitPriceCents)}</p>
                   </div>
                   <button type="button" onClick={() => {
-                    setQuantityDrafts((current) => {
-                      const next = { ...current }
-                      delete next[line.productId]
-                      return next
-                    })
+                    const next = { ...quantityDrafts }
+                    delete next[line.productId]
+                    updateQuantityDrafts(next)
                     onRemove(line.productId)
-                  }}
+                  }} disabled={disabled}
                     aria-label={`Remove ${line.name} from cart`} className="text-sm font-semibold text-danger underline">
                     Remove
                   </button>
@@ -70,13 +82,11 @@ export default function CartPanel({ cart, onSetQuantity, onDecrease, onRemove, o
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <button type="button" onClick={() => {
-                      setQuantityDrafts((current) => {
-                        const next = { ...current }
-                        delete next[line.productId]
-                        return next
-                      })
+                      const next = { ...quantityDrafts }
+                      delete next[line.productId]
+                      updateQuantityDrafts(next)
                       onDecrease(line.productId)
-                    }} disabled={line.quantity <= 1}
+                    }} disabled={line.quantity <= 1 || disabled}
                       aria-label={`Decrease ${line.name} quantity`}
                       className="h-9 w-9 rounded-lg border border-line text-lg font-semibold disabled:opacity-40">−</button>
                     <label className="sr-only" htmlFor={`pos-quantity-${line.productId}`}>Quantity for {line.name}</label>
@@ -86,18 +96,17 @@ export default function CartPanel({ cart, onSetQuantity, onDecrease, onRemove, o
                       inputMode="numeric"
                       value={draft ?? String(line.quantity)}
                       onChange={(event) => changeQuantity(line.productId, event.target.value)}
+                      disabled={disabled}
                       aria-invalid={draftIsInvalid || undefined}
                       aria-describedby={draftIsInvalid ? `pos-quantity-error-${line.productId}` : undefined}
                       className="h-9 w-16 rounded-lg border border-line text-center"
                     />
                     <button type="button" onClick={() => {
-                      setQuantityDrafts((current) => {
-                        const next = { ...current }
-                        delete next[line.productId]
-                        return next
-                      })
+                      const next = { ...quantityDrafts }
+                      delete next[line.productId]
+                      updateQuantityDrafts(next)
                       onSetQuantity(line.productId, line.quantity + 1)
-                    }} disabled={line.quantity === Number.MAX_SAFE_INTEGER}
+                    }} disabled={line.quantity === Number.MAX_SAFE_INTEGER || disabled}
                       aria-label={`Increase ${line.name} quantity`}
                       className="h-9 w-9 rounded-lg border border-line text-lg font-semibold">+</button>
                   </div>
@@ -111,7 +120,7 @@ export default function CartPanel({ cart, onSetQuantity, onDecrease, onRemove, o
       )}
 
       <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-lg font-bold">
-        <span>Preview total</span>
+        <span>Cart total</span>
         <span>{formatCents(cartTotalCents(cart))}</span>
       </div>
       <p className="mt-2 text-xs text-muted">Final prices and totals are calculated by Laravel during checkout.</p>
