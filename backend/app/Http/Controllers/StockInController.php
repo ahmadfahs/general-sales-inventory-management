@@ -54,21 +54,21 @@ class StockInController extends Controller
                 $product->save();
 
                 $movement = StockMovement::create([
-                    'product_id' => $product->id,
-                    'user_id' => $request->user()->id,
-                    'type' => 'stock_in',
-                    'quantity' => $received,
-                    'quantity_before' => $before,
-                    'quantity_after' => $after,
-                    'receipt_id' => $payload['receipt_id'],
+                'product_id' => $product->id,
+                'user_id' => $request->user()->id,
+                'type' => 'stock_in',
+                'quantity' => $received,
+                'before_quantity' => $before,
+                'after_quantity' => $after,
+                'receipt_id' => $payload['receipt_id'],
                 ]);
 
                 $receipt = [
                     'message' => 'Stock received successfully.',
                     'product' => $product->name,
-                    'quantity_before' => $before,
+                    'before_quantity' => $before,
                     'quantity_received' => $received,
-                    'quantity_after' => $after,
+                    'after_quantity' => $after,
                     'movement_id' => $movement->id,
                 ];
                 $movement->receipt_response = $receipt;

@@ -151,7 +151,7 @@ class StockInIdempotencyTest extends TestCase
         foreach ([0, 5] as $before) {
             StockMovement::create([
                 'product_id' => $product->id, 'user_id' => $user->id, 'type' => 'stock_in',
-                'quantity' => 5, 'quantity_before' => $before, 'quantity_after' => $before + 5,
+                'quantity' => 5, 'before_quantity' => $before, 'after_quantity' => $before + 5,
             ]);
         }
 
@@ -159,8 +159,8 @@ class StockInIdempotencyTest extends TestCase
 
         $this->assertDatabaseCount('stock_movements', 2);
         $this->assertSame(2, StockMovement::whereNull('receipt_id')->count());
-        $this->assertDatabaseHas('stock_movements', ['quantity_before' => 0, 'quantity_after' => 5]);
-        $this->assertDatabaseHas('stock_movements', ['quantity_before' => 5, 'quantity_after' => 10]);
+        $this->assertDatabaseHas('stock_movements', ['before_quantity' => 0, 'after_quantity' => 5]);
+        $this->assertDatabaseHas('stock_movements', ['before_quantity' => 5, 'after_quantity' => 10]);
         $this->actingAs($user, 'sanctum')->postJson('/api/stock-in', $this->payload($product))->assertCreated();
         $this->assertSame(15, $product->fresh()->quantity);
         $this->assertDatabaseCount('stock_movements', 3);

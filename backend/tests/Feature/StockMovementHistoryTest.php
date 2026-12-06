@@ -128,8 +128,9 @@ class StockMovementHistoryTest extends TestCase
         $this->movement($product, $user, ['receipt_id' => (string) Str::uuid(), 'receipt_response' => ['internal' => 'private response']]);
 
         $response = $this->actingAs($user, 'sanctum')->getJson('/api/inventory/movements')->assertOk();
-        $this->assertSame(['id', 'type', 'quantity', 'quantity_before', 'quantity_after', 'created_at', 'product', 'user'],
-            array_keys($response->json('data.0')));
+        $this->assertSame([
+        'id','type','quantity','quantity_before','quantity_after','created_at','product','user',
+        ], array_keys($response->json('data.0')));
         $this->assertSame(['id', 'name'], array_keys($response->json('data.0.user')));
         $this->assertSame(['id', 'name', 'sku', 'deleted'], array_keys($response->json('data.0.product')));
     }
@@ -139,7 +140,7 @@ class StockMovementHistoryTest extends TestCase
         $movement = new StockMovement;
         $movement->forceFill([
             'product_id' => $product->id, 'user_id' => $user->id, 'type' => 'stock_in',
-            'quantity' => 5, 'quantity_before' => 10, 'quantity_after' => 15,
+            'quantity' => 5, 'before_quantity' => 10, 'after_quantity' => 15,
             ...$attributes,
         ])->save();
 

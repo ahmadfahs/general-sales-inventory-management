@@ -164,7 +164,7 @@ class ProductUpdateTest extends TestCase
         ]);
         $movement = StockMovement::create([
             'user_id' => $user->id, 'product_id' => $product->id, 'type' => 'stock_in',
-            'quantity' => 7, 'quantity_before' => 0, 'quantity_after' => 7,
+            'quantity' => 7, 'before_quantity' => 0, 'after_quantity' => 7,
         ]);
         $movementBefore = $movement->fresh()->getAttributes();
 

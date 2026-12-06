@@ -9,6 +9,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StockInController;
 use App\Http\Controllers\StockMovementController;
+use App\Http\Controllers\SaleController;
 
 
 Route::get('/health', function () {
@@ -59,4 +60,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/stock-in', [StockInController::class, 'store'])
     ->name('stock-in.store');
+
+    // Sale management
+    Route::post('/sales', [SaleController::class, 'store'])
+        ->name('sales.store');
 });
