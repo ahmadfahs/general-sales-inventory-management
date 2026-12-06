@@ -11,7 +11,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Database\QueryException;
 
 class SaleController extends Controller
 {
@@ -24,8 +23,8 @@ class SaleController extends Controller
         )->first();
 
         if ($existingSale) {
-        return $this->saleResponse($existingSale);
-}
+            return $this->saleResponse($existingSale);
+        }
 
         $sale = DB::transaction(function () use ($validated, $request) {
 
@@ -106,31 +105,29 @@ class SaleController extends Controller
             return $sale;
         }, 3);
 
-        $sale->load('saleItems.product', 'user');
-
-        return response()->json([
-        'success' => true,
-        'message' => 'Sale completed successfully.',
-        'data' => [
-        'sale_id' => $sale->id,
-        'total_amount' => $sale->total_amount,
-        'payment_method' => $sale->payment_method,
-        'status' => $sale->status,],
-        ], 201);
+        return $this->saleResponse($sale, 201);
     }
 
-    private function saleResponse(Sale $sale): JsonResponse
+    private function saleResponse(Sale $sale, int $status = 200): JsonResponse
     {
+        $sale->loadMissing('saleItems.product');
+
         return response()->json([
-            'success' => true,
             'message' => 'Sale completed successfully.',
             'data' => [
-                'sale_id' => $sale->id,
+                'sale_number' => $sale->sale_number,
                 'total_amount' => $sale->total_amount,
                 'payment_method' => $sale->payment_method,
                 'status' => $sale->status,
+                'items' => $sale->saleItems->map(fn (SaleItem $item): array => [
+                    'product_id' => (int) $item->product_id,
+                    'product_name' => $item->product?->name ?? '',
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'subtotal' => $item->subtotal,
+                ])->values(),
             ],
-        ]);
+        ], $status);
     }
 
     private function generateSaleNumber(): string

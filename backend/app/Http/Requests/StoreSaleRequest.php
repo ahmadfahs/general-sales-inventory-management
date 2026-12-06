@@ -7,6 +7,14 @@ use Illuminate\Validation\Rule;
 
 class StoreSaleRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'idempotency_key' => $this->header('Idempotency-Key')
+                ?? $this->input('idempotency_key'),
+        ]);
+    }
+
     public function authorize(): bool
     {
         return $this->user() !== null;
