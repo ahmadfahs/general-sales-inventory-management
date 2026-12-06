@@ -7,6 +7,11 @@ use Illuminate\Validation\Rule;
 
 class StoreSaleRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['idempotency_key' => $this->header('Idempotency-Key')]);
+    }
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -22,7 +27,7 @@ class StoreSaleRequest extends FormRequest
                 'required',
                 Rule::in(['CASH', 'CARD', 'OTHER']),
             ],
-            'idempotency_key' => ['required', 'string', 'max:100'],
+            'idempotency_key' => ['required', 'uuid', 'max:100'],
         ];
     }
 }

@@ -12,6 +12,12 @@ class SaleCheckoutTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withHeader('Idempotency-Key', (string) \Illuminate\Support\Str::uuid());
+    }
+
     public function test_authenticated_user_can_complete_a_sale(): void
     {
         $user = User::factory()->create();
@@ -26,7 +32,6 @@ class SaleCheckoutTest extends TestCase
 
         $response = $this->actingAs($user, 'sanctum')
             ->postJson('/api/sales', [
-                'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
                 'items' => [
                     [
                         'product_id' => $product->id,
@@ -39,7 +44,12 @@ class SaleCheckoutTest extends TestCase
         $response->assertCreated()
             ->assertJsonPath('message', 'Sale completed successfully.')
             ->assertJsonPath('data.payment_method', 'CASH')
-            ->assertJsonPath('data.total_amount', '20.00');
+            ->assertJsonPath('data.total_amount', '20.00')
+            ->assertJsonPath('data.items.0.product_id', $product->id)
+            ->assertJsonPath('data.items.0.product_name', $product->name)
+            ->assertJsonPath('data.items.0.quantity', 2)
+            ->assertJsonPath('data.items.0.unit_price', '10.00')
+            ->assertJsonPath('data.items.0.subtotal', '20.00');
 
         $this->assertDatabaseHas('sales', [
             'user_id' => $user->id,
@@ -277,7 +287,6 @@ class SaleCheckoutTest extends TestCase
 
         $response = $this->actingAs($user, 'sanctum')
             ->postJson('/api/sales', [
-                'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
                 'items' => [
                     ['product_id' => $product->id, 'quantity' => 2],
                 ],
@@ -313,16 +322,18 @@ class SaleCheckoutTest extends TestCase
             ],
         ],
         'payment_method' => 'CASH',
-        'idempotency_key' => $key,
     ];
 
-    $this->actingAs($user)
+    $firstResponse = $this->actingAs($user)
+        ->withHeader('Idempotency-Key', $key)
         ->postJson('/api/sales', $payload)
         ->assertCreated();
 
     $this->actingAs($user)
+        ->withHeader('Idempotency-Key', $key)
         ->postJson('/api/sales', $payload)
-        ->assertOk();
+        ->assertOk()
+        ->assertJsonPath('data.sale_number', $firstResponse->json('data.sale_number'));
 
     $this->assertDatabaseCount('sales', 1);
     $this->assertDatabaseCount('sale_items', 1);
@@ -332,6 +343,32 @@ class SaleCheckoutTest extends TestCase
         'id' => $product->id,
         'quantity' => 8,
     ]);
+}
+
+public function test_reusing_an_idempotency_key_with_a_different_payload_returns_conflict(): void
+{
+    $user = User::factory()->create();
+    $product = Product::factory()->create(['quantity' => 10, 'selling_price' => 50]);
+    $key = (string) \Illuminate\Support\Str::uuid();
+
+    $this->actingAs($user, 'sanctum')
+        ->withHeader('Idempotency-Key', $key)
+        ->postJson('/api/sales', [
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+            'payment_method' => 'CASH',
+        ])
+        ->assertCreated();
+
+    $this->actingAs($user, 'sanctum')
+        ->withHeader('Idempotency-Key', $key)
+        ->postJson('/api/sales', [
+            'items' => [['product_id' => $product->id, 'quantity' => 3]],
+            'payment_method' => 'CASH',
+        ])
+        ->assertStatus(409);
+
+    $this->assertDatabaseCount('sales', 1);
+    $this->assertDatabaseHas('products', ['id' => $product->id, 'quantity' => 8]);
 }
 
 
@@ -354,7 +391,6 @@ class SaleCheckoutTest extends TestCase
     try {
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/sales', [
-                'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
                 'items' => [
                     [
                         'product_id' => $product->id,
@@ -398,7 +434,6 @@ public function test_checkout_rejects_a_product_that_was_soft_deleted_after_bein
 
     $response = $this->actingAs($user, 'sanctum')
         ->postJson('/api/sales', [
-            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
             'items' => [
                 [
                     'product_id' => $product->id,

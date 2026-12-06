@@ -14,6 +14,7 @@ class Sale extends Model
         'payment_method',
         'status',
         'idempotency_key',
+        'idempotency_payload_hash',
     ];
 
     protected function casts(): array
