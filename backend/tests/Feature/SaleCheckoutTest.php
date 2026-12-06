@@ -458,7 +458,55 @@ public function test_checkout_rejects_a_product_that_was_soft_deleted_after_bein
         'id' => $product->id,
     ]);
 }
+public function test_same_idempotency_key_with_different_cart_returns_conflict(): void
+{
+    $user = User::factory()->create();
 
+    $product1 = Product::factory()->create([
+        'quantity' => 10,
+        'selling_price' => 50,
+    ]);
+
+    $product2 = Product::factory()->create([
+        'quantity' => 10,
+        'selling_price' => 30,
+    ]);
+
+    $key = (string) \Illuminate\Support\Str::uuid();
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson('/api/sales', [
+            'idempotency_key' => $key,
+            'items' => [
+                ['product_id' => $product1->id, 'quantity' => 2],
+            ],
+            'payment_method' => 'CASH',
+        ])
+        ->assertCreated();
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson('/api/sales', [
+            'idempotency_key' => $key,
+            'items' => [
+                ['product_id' => $product2->id, 'quantity' => 1],
+            ],
+            'payment_method' => 'CARD',
+        ])
+        ->assertStatus(409);
+
+    $this->assertDatabaseCount('sales', 1);
+    $this->assertDatabaseCount('sale_items', 1);
+
+    $this->assertDatabaseHas('products', [
+        'id' => $product1->id,
+        'quantity' => 8,
+    ]);
+
+    $this->assertDatabaseHas('products', [
+        'id' => $product2->id,
+        'quantity' => 10,
+    ]);
+}
 
 
 }

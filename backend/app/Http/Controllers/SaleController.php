@@ -7,36 +7,49 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Product;
 use App\Models\StockMovement;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Database\QueryException;
 
 class SaleController extends Controller
 {
     public function store(StoreSaleRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $userId = $request->user()->id;
         $payloadHash = $this->payloadHash($validated);
 
-        // Check whether this request was already completed.
-        $existingSale = Sale::where(
-            'idempotency_key',
-            $validated['idempotency_key']
-        )->first();
+        // Check whether this checkout was already completed.
+        $existingSale = Sale::where('user_id', $userId)
+            ->where('idempotency_key', $validated['idempotency_key'])
+            ->first();
 
         if ($existingSale) {
             return $this->existingSaleResponse($existingSale, $payloadHash);
         }
 
         try {
-            $sale = DB::transaction(function () use ($validated, $request, $payloadHash) {
+            $sale = DB::transaction(function () use (
+                $validated,
+                $userId,
+                $payloadHash
+            ) {
+                // Check again inside the transaction to handle concurrent requests.
+                $existingSale = Sale::where('user_id', $userId)
+                    ->where('idempotency_key', $validated['idempotency_key'])
+                    ->lockForUpdate()
+                    ->first();
 
-                $saleItems = [];
-                $totalAmount = 0;
+                if ($existingSale) {
+                    return $this->existingSaleResponse(
+                        $existingSale,
+                        $payloadHash
+                    );
+                }
 
-                // Get product IDs and sort them to lock products consistently.
+                // Lock products in ascending ID order to reduce deadlock risk.
                 $productIds = collect($validated['items'])
                     ->pluck('product_id')
                     ->unique()
@@ -49,13 +62,15 @@ class SaleController extends Controller
                     ->get()
                     ->keyBy('id');
 
-                // Validate stock and calculate prices using database values.
+                $saleItems = [];
+                $totalAmount = 0;
+
                 foreach ($validated['items'] as $item) {
                     $product = $products->get($item['product_id']);
 
                     if (!$product) {
                         throw ValidationException::withMessages([
-                            'items' => ['Product not found or inactive.']
+                            'items' => ['Product not found or inactive.'],
                         ]);
                     }
 
@@ -64,14 +79,14 @@ class SaleController extends Controller
                     if ($product->quantity < $quantity) {
                         throw ValidationException::withMessages([
                             'items' => [
-                                "Not enough stock for {$product->name}."
-                            ]
+                                "Not enough stock for {$product->name}.",
+                            ],
                         ]);
                     }
 
+                    // Always use the current database selling price.
                     $unitPrice = (float) $product->selling_price;
                     $subtotal = round($unitPrice * $quantity, 2);
-
                     $totalAmount += $subtotal;
 
                     $saleItems[] = [
@@ -82,9 +97,8 @@ class SaleController extends Controller
                     ];
                 }
 
-                // Create the sale.
                 $sale = Sale::create([
-                    'user_id' => $request->user()->id,
+                    'user_id' => $userId,
                     'sale_number' => $this->generateSaleNumber(),
                     'total_amount' => round($totalAmount, 2),
                     'payment_method' => $validated['payment_method'],
@@ -93,12 +107,11 @@ class SaleController extends Controller
                     'idempotency_payload_hash' => $payloadHash,
                 ]);
 
-                // Create sale items, deduct stock, and record movements.
                 foreach ($saleItems as $item) {
                     $product = $item['product'];
 
-                    $before_quantity = $product->quantity;
-                    $after_quantity = $before_quantity - $item['quantity'];
+                    $beforeQuantity = $product->quantity;
+                    $afterQuantity = $beforeQuantity - $item['quantity'];
 
                     SaleItem::create([
                         'sale_id' => $sale->id,
@@ -108,16 +121,16 @@ class SaleController extends Controller
                         'subtotal' => $item['subtotal'],
                     ]);
 
-                    $product->quantity = $after_quantity;
+                    $product->quantity = $afterQuantity;
                     $product->save();
 
                     StockMovement::create([
                         'product_id' => $product->id,
-                        'user_id' => $request->user()->id,
+                        'user_id' => $userId,
                         'type' => 'SALE',
                         'quantity' => $item['quantity'],
-                        'before_quantity' => $before_quantity,
-                        'after_quantity' => $after_quantity,
+                        'before_quantity' => $beforeQuantity,
+                        'after_quantity' => $afterQuantity,
                         'reason' => 'Stock deducted after sale',
                         'reference_type' => 'sale',
                         'reference_id' => $sale->id,
@@ -127,45 +140,55 @@ class SaleController extends Controller
                 return $sale;
             }, 3);
 
-        } catch (QueryException $exception) {
-
-            // A simultaneous request may have created the sale first.
-            $existingSale = Sale::where(
-                'idempotency_key',
-                $validated['idempotency_key']
-            )->first();
+        } catch (UniqueConstraintViolationException $exception) {
+            // Another request may have created this checkout first.
+            $existingSale = Sale::where('user_id', $userId)
+                ->where('idempotency_key', $validated['idempotency_key'])
+                ->first();
 
             if ($existingSale) {
-                return $this->existingSaleResponse($existingSale, $payloadHash);
+                return $this->existingSaleResponse(
+                    $existingSale,
+                    $payloadHash
+                );
             }
 
-            // Do not hide unrelated database errors.
             throw $exception;
+
         } catch (ValidationException $exception) {
-            // A concurrent request may have committed this key while this one
-            // waited on stock locks. Prefer the idempotency result to a stale
-            // stock validation error.
-            $existingSale = Sale::where(
-                'idempotency_key',
-                $validated['idempotency_key']
-            )->first();
+            // Check whether another concurrent request completed this checkout.
+            $existingSale = Sale::where('user_id', $userId)
+                ->where('idempotency_key', $validated['idempotency_key'])
+                ->first();
 
             if ($existingSale) {
-                return $this->existingSaleResponse($existingSale, $payloadHash);
+                return $this->existingSaleResponse(
+                    $existingSale,
+                    $payloadHash
+                );
             }
 
             throw $exception;
         }
 
-        $sale->load('saleItems.product', 'user');
+        if ($sale instanceof JsonResponse) {
+            return $sale;
+        }
 
         return $this->saleResponse($sale, 201);
     }
 
-    private function existingSaleResponse(Sale $sale, string $payloadHash): JsonResponse
-    {
-        if (! is_string($sale->idempotency_payload_hash)
-            || ! hash_equals($sale->idempotency_payload_hash, $payloadHash)) {
+    private function existingSaleResponse(
+        Sale $sale,
+        string $payloadHash
+    ): JsonResponse {
+        if (
+            !is_string($sale->idempotency_payload_hash)
+            || !hash_equals(
+                $sale->idempotency_payload_hash,
+                $payloadHash
+            )
+        ) {
             return response()->json([
                 'message' => 'This idempotency key has already been used for a different checkout.',
             ], 409);
@@ -174,8 +197,10 @@ class SaleController extends Controller
         return $this->saleResponse($sale, 200);
     }
 
-    private function saleResponse(Sale $sale, int $status): JsonResponse
-    {
+    private function saleResponse(
+        Sale $sale,
+        int $status
+    ): JsonResponse {
         $sale->loadMissing('saleItems.product');
 
         return response()->json([
@@ -185,13 +210,15 @@ class SaleController extends Controller
                 'total_amount' => $sale->total_amount,
                 'payment_method' => $sale->payment_method,
                 'status' => $sale->status,
-                'items' => $sale->saleItems->map(fn (SaleItem $item): array => [
-                    'product_id' => (int) $item->product_id,
-                    'product_name' => $item->product?->name ?? 'Deleted product',
-                    'quantity' => (int) $item->quantity,
-                    'unit_price' => $item->unit_price,
-                    'subtotal' => $item->subtotal,
-                ])->values(),
+                'items' => $sale->saleItems->map(
+                    fn (SaleItem $item): array => [
+                        'product_id' => (int) $item->product_id,
+                        'product_name' => $item->product?->name ?? 'Deleted product',
+                        'quantity' => (int) $item->quantity,
+                        'unit_price' => $item->unit_price,
+                        'subtotal' => $item->subtotal,
+                    ]
+                )->values(),
             ],
         ], $status);
     }
@@ -200,13 +227,19 @@ class SaleController extends Controller
     {
         $canonicalPayload = [
             'payment_method' => $validated['payment_method'],
-            'items' => array_map(static fn (array $item): array => [
-                'product_id' => (int) $item['product_id'],
-                'quantity' => (int) $item['quantity'],
-            ], $validated['items']),
+            'items' => array_map(
+                static fn (array $item): array => [
+                    'product_id' => (int) $item['product_id'],
+                    'quantity' => (int) $item['quantity'],
+                ],
+                $validated['items']
+            ),
         ];
 
-        return hash('sha256', json_encode($canonicalPayload, JSON_THROW_ON_ERROR));
+        return hash(
+            'sha256',
+            json_encode($canonicalPayload, JSON_THROW_ON_ERROR)
+        );
     }
 
     private function generateSaleNumber(): string
