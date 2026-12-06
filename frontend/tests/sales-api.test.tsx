@@ -20,6 +20,7 @@ describe('sales API', () => {
       data?: unknown
       withCredentials?: boolean
       withXSRFToken?: boolean
+      headers?: { get: (name: string) => unknown }
     }> = []
     api.defaults.adapter = async (config) => {
       requests.push(config)
@@ -38,13 +39,14 @@ describe('sales API', () => {
     const sale = await salesApi.create({
       payment_method: 'OTHER',
       items: [{ product_id: 7, quantity: 1 }],
-    })
+    }, 'checkout-key-1')
 
     expect(sale.sale_number).toBe('SALE-55')
     expect(requests.map((request) => request.url)).toEqual(['/sanctum/csrf-cookie', '/api/sales'])
     expect(requests[1].method).toBe('post')
     expect(requests[1].withCredentials).toBe(true)
     expect(requests[1].withXSRFToken).toBe(true)
+    expect(requests[1].headers?.get('Idempotency-Key')).toBe('checkout-key-1')
     expect(JSON.parse(String(requests[1].data))).toEqual({
       payment_method: 'OTHER',
       items: [{ product_id: 7, quantity: 1 }],
@@ -62,9 +64,45 @@ describe('sales API', () => {
       throw new AxiosError('Timed out', 'ECONNABORTED', config)
     }
 
-    await expect(salesApi.create({ payment_method: 'CASH', items: [{ product_id: 7, quantity: 1 }] }))
+    await expect(salesApi.create({ payment_method: 'CASH', items: [{ product_id: 7, quantity: 1 }] }, 'checkout-key-1'))
       .rejects.toMatchObject({ kind: 'uncertain' } satisfies Partial<SalesApiError>)
     expect(postCount).toBe(1)
+  })
+
+  it('accepts a confirmed receipt replayed with HTTP 200', async () => {
+    api.defaults.adapter = async (config) => {
+      if (config.url === '/sanctum/csrf-cookie') {
+        return { data: '', status: 204, statusText: 'OK', headers: {}, config }
+      }
+      return {
+        data: {
+          message: 'Sale completed successfully',
+          data: {
+            sale_number: 'SALE-55', total_amount: '21.25', payment_method: 'CASH', status: 'COMPLETED',
+            items: [{ product_id: 7, product_name: 'Mouse', quantity: 1, unit_price: '21.25', subtotal: '21.25' }],
+          },
+        }, status: 200, statusText: 'OK', headers: {}, config,
+      }
+    }
+
+    await expect(salesApi.create({ payment_method: 'CASH', items: [{ product_id: 7, quantity: 1 }] }, 'checkout-key-1'))
+      .resolves.toMatchObject({ sale_number: 'SALE-55' })
+  })
+
+  it('reports idempotency key conflicts as definite checkout errors', async () => {
+    api.defaults.adapter = async (config) => {
+      if (config.url === '/sanctum/csrf-cookie') {
+        return { data: '', status: 204, statusText: 'OK', headers: {}, config }
+      }
+      const response: AxiosResponse = {
+        data: { message: 'This idempotency key has already been used for a different checkout.' },
+        status: 409, statusText: 'Conflict', headers: {}, config,
+      }
+      throw new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, response)
+    }
+
+    await expect(salesApi.create({ payment_method: 'CASH', items: [{ product_id: 7, quantity: 1 }] }, 'checkout-key-1'))
+      .rejects.toMatchObject({ kind: 'conflict', message: 'This idempotency key has already been used for a different checkout.' })
   })
 
   it('marks malformed success and unexpected server responses as uncertain', async () => {
@@ -81,7 +119,7 @@ describe('sales API', () => {
         return response
       }
 
-      await expect(salesApi.create({ payment_method: 'CASH', items: [{ product_id: 7, quantity: 1 }] }))
+      await expect(salesApi.create({ payment_method: 'CASH', items: [{ product_id: 7, quantity: 1 }] }, 'checkout-key-1'))
         .rejects.toMatchObject({ kind: 'uncertain' } satisfies Partial<SalesApiError>)
     }
   })
@@ -109,7 +147,7 @@ describe('sales API', () => {
         throw new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, response)
       }
 
-      await expect(salesApi.create({ payment_method: 'CASH', items: [{ product_id: 7, quantity: 1 }] }))
+      await expect(salesApi.create({ payment_method: 'CASH', items: [{ product_id: 7, quantity: 1 }] }, 'checkout-key-1'))
         .rejects.toMatchObject({
         name: 'SalesApiError',
         kind: 'validation',

@@ -170,7 +170,7 @@ describe('POS checkout', () => {
     expect(create).toHaveBeenCalledWith({
       payment_method: 'CARD',
       items: [{ product_id: 1, quantity: 2 }, { product_id: 2, quantity: 1 }],
-    })
+    }, expect.stringMatching(/^[0-9a-f-]{36}$/i))
     expect(JSON.stringify(create.mock.calls[0][0])).not.toMatch(/price|total/i)
   })
 
@@ -226,20 +226,27 @@ describe('POS checkout', () => {
     expect(screen.getByRole('button', { name: 'Complete Sale' }).hasAttribute('disabled')).toBe(false)
   })
 
-  it('preserves and locks the cart after an uncertain network outcome', async () => {
-    const create = vi.fn().mockRejectedValue(new SalesApiError('uncertain', 'The sale may already have been completed. Verify it before retrying.'))
+  it('preserves the cart and reuses the same idempotency key after an uncertain outcome', async () => {
+    const savedSale: Sale = {
+      sale_number: 'SALE-RETRIED', total_amount: '19.99', payment_method: 'CASH', status: 'COMPLETED',
+      items: [{ product_id: 1, product_name: 'Mouse', quantity: 1, unit_price: '19.99', subtotal: '19.99' }],
+    }
+    const create = vi.fn()
+      .mockRejectedValueOnce(new SalesApiError('uncertain', 'The sale may already have been completed. Retry safely.'))
+      .mockResolvedValueOnce(savedSale)
     renderPos(vi.fn().mockResolvedValue([mouse]), { create })
     await addMouse()
     fireEvent.click(screen.getByRole('radio', { name: 'Cash' }))
     fireEvent.click(screen.getByRole('button', { name: 'Complete Sale' }))
 
     expect(await screen.findByText('Checkout result is unconfirmed.')).toBeTruthy()
-    expect(screen.getByText(/This sale may already have been completed/)).toBeTruthy()
+    expect(screen.getByText(/Retry safely with the same checkout key/)).toBeTruthy()
     expect(screen.getByLabelText('Quantity for Mouse')).toBeTruthy()
-    const button = screen.getByRole('button', { name: 'Complete Sale' })
-    expect(button.hasAttribute('disabled')).toBe(true)
-    fireEvent.click(button)
-    expect(create).toHaveBeenCalledTimes(1)
+    const firstKey = create.mock.calls[0][1]
+    fireEvent.click(screen.getByRole('button', { name: 'Retry checkout safely' }))
+    expect(await screen.findByText('SALE-RETRIED')).toBeTruthy()
+    expect(create).toHaveBeenCalledTimes(2)
+    expect(create.mock.calls[1][1]).toBe(firstKey)
   })
 
   it('blocks checkout while a quantity draft is invalid', async () => {

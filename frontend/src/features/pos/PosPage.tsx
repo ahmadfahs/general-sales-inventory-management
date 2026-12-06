@@ -36,6 +36,7 @@ export default function PosPage({ productApi = productsApi, checkoutApi = salesA
   const [checkoutError, setCheckoutError] = useState<{ message: string; fieldErrors: Record<string, string[]> } | null>(null)
   const [completedSale, setCompletedSale] = useState<Sale | null>(null)
   const submittingRef = useRef(false)
+  const idempotencyKeyRef = useRef<string | null>(null)
 
   function updateCart(update: (current: Cart) => Cart) {
     if (submittingRef.current || checkoutUncertain) return
@@ -44,19 +45,22 @@ export default function PosPage({ productApi = productsApi, checkoutApi = salesA
     setCompletedSale(null)
   }
 
-  async function completeSale() {
-    if (submittingRef.current || checkoutUncertain || cart.length === 0 || !paymentMethod || invalidQuantity
+  async function completeSale(retryUncertain = false) {
+    if (submittingRef.current || (checkoutUncertain && !retryUncertain) || cart.length === 0 || !paymentMethod || invalidQuantity
       || cart.some((line) => !Number.isSafeInteger(line.quantity) || line.quantity < 1)) return
 
+    const idempotencyKey = idempotencyKeyRef.current ?? globalThis.crypto.randomUUID()
+    idempotencyKeyRef.current = idempotencyKey
     submittingRef.current = true
     setSubmitting(true)
     setCheckoutError(null)
     try {
-      const sale = await checkoutApi.create(makeSalePayload(cart, paymentMethod))
+      const sale = await checkoutApi.create(makeSalePayload(cart, paymentMethod), idempotencyKey)
       setCompletedSale(sale)
       setCart(clearCart())
       setInvalidQuantity(false)
       setCheckoutUncertain(false)
+      idempotencyKeyRef.current = null
       search.retry()
     } catch (error) {
       const failure = error instanceof SalesApiError
@@ -67,6 +71,10 @@ export default function PosPage({ productApi = productsApi, checkoutApi = salesA
         setCheckoutUncertain(true)
         setCheckoutError(null)
       } else {
+        if (failure.kind === 'validation' || failure.kind === 'conflict') {
+          idempotencyKeyRef.current = null
+          setCheckoutUncertain(false)
+        }
         setCheckoutError({ message: failure.message, fieldErrors: failure.fieldErrors })
       }
     } finally {
@@ -109,6 +117,7 @@ export default function PosPage({ productApi = productsApi, checkoutApi = salesA
               setCheckoutError(null)
             }}
             onCompleteSale={completeSale}
+            onRetryUncertainCheckout={() => completeSale(true)}
             submitting={submitting}
             outcomeUncertain={checkoutUncertain}
             invalidQuantity={invalidQuantity}

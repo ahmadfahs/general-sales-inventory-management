@@ -8,6 +8,7 @@ interface CheckoutPanelProps {
   paymentMethod: PaymentMethod | ''
   onPaymentMethodChange: (method: PaymentMethod) => void
   onCompleteSale: () => void
+  onRetryUncertainCheckout: () => void
   submitting: boolean
   outcomeUncertain: boolean
   invalidQuantity: boolean
@@ -27,6 +28,7 @@ export default function CheckoutPanel({
   paymentMethod,
   onPaymentMethodChange,
   onCompleteSale,
+  onRetryUncertainCheckout,
   submitting,
   outcomeUncertain,
   invalidQuantity,
@@ -93,7 +95,10 @@ export default function CheckoutPanel({
           {outcomeUncertain && (
             <div role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
               <p className="font-bold">Checkout result is unconfirmed.</p>
-              <p className="mt-1">This sale may already have been completed. The cart is preserved and checkout is locked. Verify the sale with your sales records or manager before taking further action.</p>
+              <p className="mt-1">The sale may already have completed. Retry safely with the same checkout key to retrieve the saved result without creating a duplicate.</p>
+              <Button fullWidth loading={submitting} disabled={submitting} onClick={onRetryUncertainCheckout} className="mt-3">
+                {submitting ? 'Checking sale…' : 'Retry checkout safely'}
+              </Button>
             </div>
           )}
           {!cartHasItems && <p className="mt-3 text-sm text-muted">Add at least one item to complete the sale.</p>}
