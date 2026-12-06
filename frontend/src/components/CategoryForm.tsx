@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
-import { CategoryApiError } from '../services/categories'
+import { CatalogApiError } from '../services/catalogRequest'
 import type { Category } from '../services/categories'
 
 interface CategoryFormProps {
@@ -36,7 +36,7 @@ export default function CategoryForm({ category, saving, onSave, onCancel }: Cat
       await onSave(trimmedName)
       if (!category) setName('')
     } catch (error) {
-      if (error instanceof CategoryApiError && error.errors.name?.length) {
+      if (error instanceof CatalogApiError && error.errors.name?.length) {
         setNameError(error.errors.name[0])
       } else {
         setRequestError(error instanceof Error ? error.message : 'Could not save the category. Please try again.')

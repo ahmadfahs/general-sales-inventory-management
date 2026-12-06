@@ -1,10 +1,14 @@
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import SetupOwnerPage from './features/auth/SetupOwnerPage'
 import LoginPage from './features/auth/LoginPage'
 import DashboardPlaceholder from './features/dashboard/DashboardPlaceholder'
 import CreateEmployeePage from './features/users/CreateEmployeePage'
 import StockInPage from './features/inventory/StockInPage'
 import InventoryHistoryPage from './features/inventory/InventoryHistoryPage'
+import AuthenticatedLayout from './components/layout/AuthenticatedLayout'
+import CategoriesPage from './pages/CategoriesPage'
+import CatalogPage from './pages/CatalogPage'
+import PosPage from './features/pos/PosPage'
 
 // Redirect to the dashboard after successful owner setup.
 function SetupRoute() {
@@ -15,7 +19,11 @@ function SetupRoute() {
 // Redirect to the dashboard after successful login.
 function LoginRoute() {
   const navigate = useNavigate()
-  return <LoginPage onSuccess={() => navigate('/dashboard', { replace: true })} />
+  const { state } = useLocation()
+  return <LoginPage
+    sessionExpired={state?.sessionExpired === true}
+    onSuccess={() => navigate('/dashboard', { replace: true })}
+  />
 }
 
 export default function App() {
@@ -24,7 +32,12 @@ export default function App() {
       <Routes>
         <Route path="/setup" element={<SetupRoute />} />
         <Route path="/login" element={<LoginRoute />} />
-        <Route path="/dashboard" element={<DashboardPlaceholder />} />
+        <Route element={<AuthenticatedLayout />}>
+          <Route path="/dashboard" element={<DashboardPlaceholder />} />
+          <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/products" element={<CatalogPage />} />
+          <Route path="/pos" element={<PosPage />} />
+        </Route>
         <Route path="/employees/new" element={<CreateEmployeePage />} />
         <Route path="/inventory/stock-in" element={<StockInPage />} />
         <Route path="/inventory/movements" element={<InventoryHistoryPage />} />

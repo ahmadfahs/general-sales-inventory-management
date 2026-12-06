@@ -88,6 +88,65 @@ Backend URL: http://127.0.0.1:8000
 - Pull the latest changes before starting work.
 - Follow the team's Git branch and Pull Request workflow.
 
+## Catalog lookup for POS
+
+Use authenticated `GET /api/products` for the active catalog, or add an optional
+`search` query parameter to match a substring in the name, SKU, or barcode.
+Blank search returns the default list. Responses contain `{ message, data }`,
+where `data` is an array ordered by ascending product ID. Soft-deleted products
+are excluded.
+
+| Field | JSON type | Use in POS |
+| --- | --- | --- |
+| `id` | integer | Stable product identifier for a cart line |
+| `name` | string | Display name |
+| `sku` | string | Catalog identifier |
+| `barcode` | string or null | Optional identifier. Keep it as a string to preserve leading zeroes. |
+| `selling_price` | string | Two-decimal display price, such as `"20.00"` |
+| `quantity` | integer | Available stock at the time of lookup |
+
+This lookup supports a cart preview. Checkout remains responsible for authoritative
+prices and quantities.
+
+## Update a product
+
+`PUT /api/products/{product}` requires a signed-in Sanctum session and normal
+CSRF protection for SPA writes. Send all six required catalog fields. The
+optional `barcode` stays unchanged if omitted. Send `"barcode": null` to clear
+it, or send a string such as `"000742"` to retain its leading zeroes.
+
+Example request for `PUT /api/products/8`:
+
+```json
+{
+  "name": "USB microphone",
+  "category_id": 7,
+  "sku": "MIC-22",
+  "barcode": null,
+  "cost_price": "12.50",
+  "selling_price": "18.75",
+  "minimum_stock_level": 8
+}
+```
+
+A successful update returns HTTP 200 and the complete product in the existing
+`{ "message": "Product updated successfully.", "data": { ... } }` envelope.
+The response includes the product ID, current available quantity, description,
+and timestamps along with its catalog fields. Updates accept the same price,
+category, and minimum stock rules as creation. A product can keep its own SKU
+or barcode. Identifiers held by other products remain reserved after soft
+deletion. A guest gets `401`; a missing or deleted product gets `404`; and
+invalid fields return `422` with Laravel field errors.
+
+Only the six required fields and optional barcode are writable. Stock changes
+still go through inventory, and editing a current price leaves existing sale
+prices and totals in their original records.
+
+For a future concurrency check, use two independent connections to an isolated
+MySQL schema to run a catalog edit and a Stock In receipt against the same
+product. Check the final catalog values, stock quantity, and movement count.
+The automated tests simulate competing changes around the update boundary.
+
 ## Stock In API
 
 Run `php artisan migrate` before using receipt retry protection. The new migration preserves existing stock movements.
