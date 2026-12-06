@@ -17,12 +17,17 @@ class SaleController extends Controller
     public function store(StoreSaleRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $existingSale = Sale::where(
-        'idempotency_key',
-        $validated['idempotency_key']
-        )->first();
+        $existingSale = Sale::where('user_id', $request->user()->id)
+            ->where('idempotency_key', $validated['idempotency_key'])
+            ->first();
 
         if ($existingSale) {
+            if (! $this->matchesRequest($existingSale, $validated)) {
+                return response()->json([
+                    'message' => 'This idempotency key has already been used for a different checkout.',
+                ], 409);
+            }
+
             return $this->saleResponse($existingSale);
         }
 
@@ -128,6 +133,32 @@ class SaleController extends Controller
                 ])->values(),
             ],
         ], $status);
+    }
+
+    private function matchesRequest(Sale $sale, array $validated): bool
+    {
+        $sale->loadMissing('saleItems');
+
+        $requestedItems = collect($validated['items'])
+            ->map(static fn (array $item): array => [
+                'product_id' => (int) $item['product_id'],
+                'quantity' => (int) $item['quantity'],
+            ])
+            ->sortBy('product_id')
+            ->values()
+            ->all();
+
+        $existingItems = $sale->saleItems
+            ->map(static fn (SaleItem $item): array => [
+                'product_id' => (int) $item->product_id,
+                'quantity' => (int) $item->quantity,
+            ])
+            ->sortBy('product_id')
+            ->values()
+            ->all();
+
+        return $sale->payment_method === $validated['payment_method']
+            && $existingItems === $requestedItems;
     }
 
     private function generateSaleNumber(): string
