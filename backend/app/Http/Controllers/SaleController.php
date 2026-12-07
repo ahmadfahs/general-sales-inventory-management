@@ -38,20 +38,17 @@ class SaleController extends Controller
                     return $this->idempotencyResponse($existingSale, $validated);
                 }
 
-                $products = [];
-                foreach ($validated['items'] as $item) {
-                    $product = Product::where('id', $item['product_id'])
-                        ->lockForUpdate()
-                        ->first();
+                $productIds = collect($validated['items'])
+                    ->pluck('product_id')
+                    ->unique()
+                    ->sort()
+                    ->values();
 
-                    if (!$product) {
-                        throw ValidationException::withMessages([
-                            'items' => ['Product not found or inactive.'],
-                        ]);
-                    }
-
-                    $products[$product->id] = $product;
-                }
+                $products = Product::whereIn('id', $productIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
                 // Same-product retries serialize on the product lock. Check again
                 // before stock validation so a completed checkout replays cleanly.
@@ -68,7 +65,14 @@ class SaleController extends Controller
                 $totalAmount = 0;
 
                 foreach ($validated['items'] as $item) {
-                    $product = $products[$item['product_id']];
+                    $product = $products->get($item['product_id']);
+
+                    if (!$product) {
+                        throw ValidationException::withMessages([
+                            'items' => ['Product not found or inactive.'],
+                        ]);
+                    }
+
                     $quantity = $item['quantity'];
 
                     if ($product->quantity < $quantity) {
@@ -162,7 +166,7 @@ class SaleController extends Controller
                 'status' => $sale->status,
                 'items' => $sale->saleItems->map(fn (SaleItem $item): array => [
                     'product_id' => (int) $item->product_id,
-                    'product_name' => $item->product?->name ?? '',
+                    'product_name' => $item->product?->name ?? 'Deleted product',
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price,
                     'subtotal' => $item->subtotal,

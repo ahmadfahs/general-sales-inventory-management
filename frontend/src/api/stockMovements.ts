@@ -3,6 +3,7 @@ import { api } from './client.ts'
 export interface StockMovement {
   id: number
   type: string
+  reason: string | null
   quantity: number
   quantity_before: number
   quantity_after: number

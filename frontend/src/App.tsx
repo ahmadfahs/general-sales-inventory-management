@@ -4,6 +4,7 @@ import LoginPage from './features/auth/LoginPage'
 import DashboardPlaceholder from './features/dashboard/DashboardPlaceholder'
 import CreateEmployeePage from './features/users/CreateEmployeePage'
 import StockInPage from './features/inventory/StockInPage'
+import StockOutPage from './features/inventory/StockOutPage'
 import InventoryHistoryPage from './features/inventory/InventoryHistoryPage'
 import AuthenticatedLayout from './components/layout/AuthenticatedLayout'
 import CategoriesPage from './pages/CategoriesPage'
@@ -40,6 +41,7 @@ export default function App() {
         </Route>
         <Route path="/employees/new" element={<CreateEmployeePage />} />
         <Route path="/inventory/stock-in" element={<StockInPage />} />
+        <Route path="/inventory/stock-out" element={<StockOutPage />} />
         <Route path="/inventory/movements" element={<InventoryHistoryPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>

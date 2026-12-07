@@ -8,9 +8,9 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StockInController;
+use App\Http\Controllers\StockOutController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\SaleController;
-
 
 Route::get('/health', function () {
     return response()->json([
@@ -32,9 +32,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy']);
 
-    // Owner authorization and input validation are enforced by StoreEmployeeRequest.
+    // Sales
+    Route::post('/sales', [SaleController::class, 'store'])
+        ->name('sales.store');
+
+    // Users
     Route::post('/users', [UserController::class, 'store']);
 
+    // Categories
     Route::get('/categories', [CategoryController::class, 'index'])
         ->name('categories.index');
 
@@ -44,6 +49,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/categories/{category}', [CategoryController::class, 'update'])
         ->name('categories.update');
 
+    // Products
     Route::get('/products', [ProductController::class, 'index'])
         ->name('products.index');
 
@@ -53,15 +59,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/products/{product}', [ProductController::class, 'update'])
         ->name('products.update');
 
-   
-    // Stock In management
+    // Inventory movement history
     Route::get('/inventory/movements', [StockMovementController::class, 'index'])
         ->name('inventory.movements.index');
 
-    Route::post('/stock-in', [StockInController::class, 'store'])
-    ->name('stock-in.store');
+    // Products available for the movement-history filter
+    Route::get('/inventory/movements/products', [StockMovementController::class, 'products'])
+        ->name('inventory.movements.products');
 
-    // Sale management
-    Route::post('/sales', [SaleController::class, 'store'])
-        ->name('sales.store');
+    // Stock In
+    Route::post('/stock-in', [StockInController::class, 'store'])
+        ->name('stock-in.store');
+
+    // Stock Out
+    Route::post('/stock-out', [StockOutController::class, 'store'])
+        ->name('stock-out.store');
 });

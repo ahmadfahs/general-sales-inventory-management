@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -20,11 +19,22 @@ return new class extends Migration
                 ->constrained('users')
                 ->restrictOnDelete();
 
-            $table->string('type'); // stock_in or stock_out
+            $table->string('type');
 
             $table->unsignedInteger('quantity');
-            $table->unsignedInteger('quantity_before');
-            $table->unsignedInteger('quantity_after');
+            $table->unsignedInteger('before_quantity');
+            $table->unsignedInteger('after_quantity');
+
+            // Stock Out idempotency
+            $table->uuid('submission_id')->nullable()->unique();
+            $table->json('submission_response')->nullable();
+
+            // Movement details
+            $table->string('reason')->nullable();
+
+            // Sale reference
+            $table->string('reference_type')->nullable();
+            $table->unsignedBigInteger('reference_id')->nullable();
 
             $table->timestamps();
         });
