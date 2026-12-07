@@ -9,7 +9,10 @@ class StoreSaleRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {
-        $this->merge(['idempotency_key' => $this->header('Idempotency-Key')]);
+        $this->merge([
+            'idempotency_key' => $this->header('Idempotency-Key')
+                ?? $this->input('idempotency_key'),
+        ]);
     }
 
     public function authorize(): bool
@@ -27,7 +30,7 @@ class StoreSaleRequest extends FormRequest
                 'required',
                 Rule::in(['CASH', 'CARD', 'OTHER']),
             ],
-            'idempotency_key' => ['required', 'uuid', 'max:100'],
+            'idempotency_key' => ['required', 'string', 'max:100'],
         ];
     }
 }

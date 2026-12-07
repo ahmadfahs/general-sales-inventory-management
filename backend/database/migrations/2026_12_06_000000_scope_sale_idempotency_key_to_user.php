@@ -6,23 +6,19 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::table('sales', function (Blueprint $table) {
-            $table->string('request_hash', 64)->nullable();
-});
+            $table->dropUnique(['idempotency_key']);
+            $table->unique(['user_id', 'idempotency_key']);
+        });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::table('sales', function (Blueprint $table) {
-            $table->dropColumn('request_hash');
+            $table->dropUnique(['user_id', 'idempotency_key']);
+            $table->unique('idempotency_key');
         });
     }
 };
