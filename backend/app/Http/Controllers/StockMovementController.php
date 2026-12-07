@@ -16,7 +16,6 @@ class StockMovementController extends Controller
         $productIds = StockMovement::query()
             ->select('product_id')
             ->distinct();
-
         $products = Product::withTrashed()
             ->whereIn('id', $productIds)
             ->orderBy('name')
@@ -32,7 +31,7 @@ class StockMovementController extends Controller
         $filters = $request->validate([
             'page' => ['sometimes', 'integer', 'min:1'],
             'product_id' => ['sometimes', 'nullable', 'integer', 'min:1', 'exists:products,id'],
-            'type' => ['sometimes', 'nullable', 'string', 'in:stock_in,stock_out,SALE,adjustment,return'],
+            'type' => ['sometimes', 'nullable', 'string', 'in:stock_in,stock_out,sale,SALE,adjustment,return'],
             'from_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'to_date' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:from_date'],
         ]);
@@ -47,7 +46,7 @@ class StockMovementController extends Controller
                 $query->where('product_id', $productId);
             })
             ->when($filters['type'] ?? null, function ($query, $type) {
-                $query->where('type', $type);
+                $query->where('type', strcasecmp($type, 'sale') === 0 ? 'SALE' : $type);
             })
             // Both selected dates include the entire calendar day.
             ->when($filters['from_date'] ?? null, function ($query, $date) {

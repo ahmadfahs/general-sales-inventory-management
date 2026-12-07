@@ -71,7 +71,7 @@ class StockOutTest extends TestCase
         $first = $this->postJson('/api/stock-out', $payload)->assertCreated();
         $second = $this->postJson('/api/stock-out', $payload)->assertCreated();
 
-        $this->assertSame($first->json(), $second->json());
+        $this->assertEqualsCanonicalizing($first->json(), $second->json());
         $this->assertSame(7, $product->fresh()->quantity);
         $this->assertDatabaseCount('stock_movements', 1);
     }

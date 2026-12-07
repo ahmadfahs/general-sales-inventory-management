@@ -461,6 +461,7 @@ class SaleCheckoutTest extends TestCase
                 ->postJson('/api/sales', [
                     'items' => [['product_id' => $product->id, 'quantity' => 2]],
                     'payment_method' => 'CASH',
+                    'idempotency_key' => (string) Str::uuid(),
                 ]);
             $this->fail('Expected the stock movement creation to fail.');
         } catch (\RuntimeException $exception) {

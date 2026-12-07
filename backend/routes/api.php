@@ -59,6 +59,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/products/{product}', [ProductController::class, 'update'])
         ->name('products.update');
 
+    // Product options for the inventory history filters (legacy path used by SCRUM-30).
+    Route::get('/inventory/movement-products', [StockMovementController::class, 'products']);
+
     // Inventory movement history
     Route::get('/inventory/movements', [StockMovementController::class, 'index'])
         ->name('inventory.movements.index');
