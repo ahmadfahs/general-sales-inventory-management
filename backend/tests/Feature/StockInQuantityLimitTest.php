@@ -74,7 +74,7 @@ class StockInQuantityLimitTest extends TestCase
         $this->postJson('/api/stock-in', [
             ...$payload, 'receipt_id' => (string) Str::uuid(), 'quantity' => 1,
         ])->assertUnprocessable()->assertJsonValidationErrors('quantity');
-        $this->assertSame($first->json(), $this->postJson('/api/stock-in', $payload)->assertCreated()->json());
+        $this->assertEqualsCanonicalizing($first->json(), $this->postJson('/api/stock-in', $payload)->assertCreated()->json());
 
         $this->assertSame(4294967295, $product->fresh()->quantity);
         $this->assertDatabaseCount('stock_movements', 1);

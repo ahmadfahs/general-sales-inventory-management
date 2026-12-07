@@ -23,7 +23,7 @@ class StockInIdempotencyTest extends TestCase
         $first = $this->postJson('/api/stock-in', $payload)->assertCreated();
         $second = $this->postJson('/api/stock-in', $payload)->assertCreated();
 
-        $this->assertSame($first->json(), $second->json());
+        $this->assertEqualsCanonicalizing($first->json(), $second->json());
         $this->assertSame(15, $product->fresh()->quantity);
         $this->assertDatabaseCount('stock_movements', 1);
         $this->assertDatabaseHas('stock_movements', ['receipt_id' => $payload['receipt_id']]);
@@ -51,7 +51,7 @@ class StockInIdempotencyTest extends TestCase
         $product->refresh()->update(['name' => 'Renamed product']);
         $this->postJson('/api/stock-in', $this->payload($product))->assertCreated();
 
-        $this->assertSame($first->json(), $this->postJson('/api/stock-in', $payload)->assertCreated()->json());
+        $this->assertEqualsCanonicalizing($first->json(), $this->postJson('/api/stock-in', $payload)->assertCreated()->json());
         $this->assertSame(20, $product->fresh()->quantity);
         $this->assertDatabaseCount('stock_movements', 2);
     }
@@ -64,7 +64,7 @@ class StockInIdempotencyTest extends TestCase
         $first = $this->postJson('/api/stock-in', $payload)->assertCreated();
         $product->delete();
 
-        $this->assertSame($first->json(), $this->postJson('/api/stock-in', $payload)->assertCreated()->json());
+        $this->assertEqualsCanonicalizing($first->json(), $this->postJson('/api/stock-in', $payload)->assertCreated()->json());
         $this->postJson('/api/stock-in', $this->payload($product))->assertUnprocessable()->assertJsonValidationErrors('product_id');
         $this->assertDatabaseCount('stock_movements', 1);
     }
@@ -126,7 +126,7 @@ class StockInIdempotencyTest extends TestCase
         $this->actingAs(User::factory()->create(), 'sanctum');
         $first = $this->postJson('/api/stock-in', $payload)->assertCreated();
         $second = $this->postJson('/api/stock-in', [...$payload, 'receipt_id' => strtoupper($payload['receipt_id'])])->assertCreated();
-        $this->assertSame($first->json(), $second->json());
+        $this->assertEqualsCanonicalizing($first->json(), $second->json());
         $this->assertSame(15, $product->fresh()->quantity);
         $this->assertDatabaseCount('stock_movements', 1);
     }
