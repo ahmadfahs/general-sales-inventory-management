@@ -4,6 +4,7 @@ export interface StockMovement {
   id: number
   reference: string | null
   type: string
+  reason: string | null
   quantity: number
   quantity_before: number
   quantity_after: number

@@ -12,11 +12,15 @@ class StockMovementResource extends JsonResource
         // The receipt ID is a useful transaction reference; the stored retry response stays private.
         return [
             'id' => $this->id,
-            'reference' => $this->receipt_id,
+            'reference' => $this->receipt_id
+            ?? $this->submission_id
+            ?? ($this->reference_type && $this->reference_id
+            ? $this->reference_type . '-' . $this->reference_id
+            : null),
             'type' => $this->type,
             'quantity' => $this->quantity,
-            'quantity_before' => $this->quantity_before,
-            'quantity_after' => $this->quantity_after,
+            'quantity_before' => $this->before_quantity,
+            'quantity_after' => $this->after_quantity,
             'created_at' => $this->created_at?->toIso8601String(),
             'product' => $this->product ? [
                 'id' => $this->product->id,

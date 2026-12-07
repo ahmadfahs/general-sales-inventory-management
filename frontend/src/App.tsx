@@ -4,10 +4,12 @@ import LoginPage from './features/auth/LoginPage'
 import DashboardPlaceholder from './features/dashboard/DashboardPlaceholder'
 import CreateEmployeePage from './features/users/CreateEmployeePage'
 import StockInPage from './features/inventory/StockInPage'
+import StockOutPage from './features/inventory/StockOutPage'
 import InventoryHistoryPage from './features/inventory/InventoryHistoryPage'
 import AuthenticatedLayout from './components/layout/AuthenticatedLayout'
 import CategoriesPage from './pages/CategoriesPage'
 import CatalogPage from './pages/CatalogPage'
+import PosPage from './features/pos/PosPage'
 
 // Redirect to the dashboard after successful owner setup.
 function SetupRoute() {
@@ -35,9 +37,11 @@ export default function App() {
           <Route path="/dashboard" element={<DashboardPlaceholder />} />
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/products" element={<CatalogPage />} />
+          <Route path="/pos" element={<PosPage />} />
         </Route>
         <Route path="/employees/new" element={<CreateEmployeePage />} />
         <Route path="/inventory/stock-in" element={<StockInPage />} />
+        <Route path="/inventory/stock-out" element={<StockOutPage />} />
         <Route path="/inventory/movements" element={<InventoryHistoryPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>

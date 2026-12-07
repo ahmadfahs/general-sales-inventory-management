@@ -146,7 +146,7 @@ export default function InventoryHistoryPage() {
                   <table className="w-full whitespace-nowrap text-left text-sm" aria-label="Stock movement history">
                     <thead className="border-b border-line bg-page text-muted">
                       <tr>
-                        {['Reference', 'Date and time', 'Product', 'Type', 'Quantity', 'Before', 'After', 'Recorded by'].map((label) => (
+                        {['Reference', 'Date and time', 'Product', 'Type', 'Quantity', 'Before', 'After', 'Reason', 'Recorded by'].map((label) => (
                           <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
                         ))}
                       </tr>
@@ -166,6 +166,7 @@ export default function InventoryHistoryPage() {
                           <td className="px-4 py-4 tabular-nums">{movement.quantity}</td>
                           <td className="px-4 py-4 tabular-nums">{movement.quantity_before}</td>
                           <td className="px-4 py-4 font-semibold tabular-nums">{movement.quantity_after}</td>
+                          <td className="px-4 py-4">{movement.reason ?? '—'}</td>
                           <td className="px-4 py-4">{movement.user?.name ?? 'Unavailable user'}</td>
                         </tr>
                       ))}

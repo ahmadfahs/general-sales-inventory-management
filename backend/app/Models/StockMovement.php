@@ -12,10 +12,15 @@ class StockMovement extends Model
         'user_id',
         'type',
         'quantity',
-        'quantity_before',
-        'quantity_after',
+        'before_quantity',
+        'after_quantity',
         'receipt_id',
         'receipt_response',
+        'submission_id',
+        'submission_response',
+        'reason',
+        'reference_type',
+        'reference_id',
     ];
 
     protected function casts(): array
@@ -24,9 +29,11 @@ class StockMovement extends Model
             'product_id' => 'integer',
             'user_id' => 'integer',
             'quantity' => 'integer',
-            'quantity_before' => 'integer',
-            'quantity_after' => 'integer',
+            'before_quantity' => 'integer',
+            'after_quantity' => 'integer',
             'receipt_response' => 'array',
+            'submission_response' => 'array',
+            'reference_id' => 'integer',
         ];
     }
 

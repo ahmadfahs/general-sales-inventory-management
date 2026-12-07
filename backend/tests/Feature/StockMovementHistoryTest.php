@@ -199,7 +199,7 @@ class StockMovementHistoryTest extends TestCase
         $movement = new StockMovement;
         $movement->forceFill([
             'product_id' => $product->id, 'user_id' => $user->id, 'type' => 'stock_in',
-            'quantity' => 5, 'quantity_before' => 10, 'quantity_after' => 15,
+            'quantity' => 5, 'before_quantity' => 10, 'after_quantity' => 15,
             ...$attributes,
         ])->save();
 

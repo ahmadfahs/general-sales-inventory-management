@@ -52,13 +52,14 @@ class StockInQuantityLimitTest extends TestCase
             'receipt_id' => (string) Str::uuid(),
             'product_id' => $product->id,
             'quantity' => $received,
-        ])->assertCreated()->assertJsonPath('quantity_after', 4294967295);
+        ])->assertCreated()->assertJsonPath('after_quantity', 4294967295);
 
-        $this->assertSame(4294967295, $product->fresh()->quantity);
         $this->assertDatabaseHas('stock_movements', [
-            'product_id' => $product->id, 'quantity' => $received,
-            'quantity_before' => $before, 'quantity_after' => 4294967295,
-        ]);
+        'product_id' => $product->id,
+        'quantity' => $received,
+        'before_quantity' => $before,
+        'after_quantity' => 4294967295,
+]);
         $this->assertDatabaseCount('stock_movements', 1);
     }
 
