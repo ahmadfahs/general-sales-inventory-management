@@ -183,12 +183,19 @@ class StockMovementHistoryTest extends TestCase
         $user = User::factory()->create();
         $product = Product::factory()->create();
         $receiptId = (string) Str::uuid();
-        $this->movement($product, $user, ['receipt_id' => $receiptId, 'receipt_response' => ['internal' => 'private response']]);
+        $reason = 'Damaged during handling';
+        $this->movement($product, $user, [
+            'type' => 'stock_out',
+            'reason' => $reason,
+            'receipt_id' => $receiptId,
+            'receipt_response' => ['internal' => 'private response'],
+        ]);
 
         $response = $this->actingAs($user, 'sanctum')->getJson('/api/inventory/movements')->assertOk();
-        $this->assertSame(['id', 'reference', 'type', 'quantity', 'quantity_before', 'quantity_after', 'created_at', 'product', 'user'],
+        $this->assertSame(['id', 'reference', 'type', 'quantity', 'quantity_before', 'quantity_after', 'reason', 'created_at', 'product', 'user'],
             array_keys($response->json('data.0')));
         $this->assertSame($receiptId, $response->json('data.0.reference'));
+        $this->assertSame($reason, $response->json('data.0.reason'));
         $this->assertArrayNotHasKey('receipt_response', $response->json('data.0'));
         $this->assertSame(['id', 'name'], array_keys($response->json('data.0.user')));
         $this->assertSame(['id', 'name', 'sku', 'deleted'], array_keys($response->json('data.0.product')));
