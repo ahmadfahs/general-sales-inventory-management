@@ -1,6 +1,7 @@
 import { api, ensureCsrfCookie, toApiError } from '../api/client.ts'
 import { classifySessionFailure } from '../api/auth.ts'
 import type { FieldErrors } from '../api/types.ts'
+import { isAxiosError } from 'axios'
 
 export type PaymentMethod = 'CASH' | 'CARD' | 'OTHER'
 
@@ -30,6 +31,151 @@ export interface Sale {
   status: string
   items: SaleItem[]
 }
+
+/** Read-only history fields returned by SCRUM-34. Prices remain saved sale values. */
+export interface CompletedSale extends Sale {
+  id: number
+  transaction_date: string
+}
+
+export interface SaleHistoryPage {
+  data: CompletedSale[]
+  meta: {
+    current_page: number
+    last_page: number
+    per_page: number
+    total: number
+  }
+}
+
+export interface SalesHistoryApi {
+  list: (page: number, signal?: AbortSignal) => Promise<SaleHistoryPage>
+  getById: (id: number, signal?: AbortSignal) => Promise<CompletedSale>
+}
+
+export type SalesHistoryFailureKind = 'not_found' | 'unauthenticated' | 'request'
+
+export class SalesHistoryApiError extends Error {
+  readonly kind: SalesHistoryFailureKind
+
+  constructor(kind: SalesHistoryFailureKind, message: string) {
+    super(message)
+    this.name = 'SalesHistoryApiError'
+    this.kind = kind
+  }
+}
+
+const seededSales: CompletedSale[] = [
+  {
+    id: 204, sale_number: 'SALE-204', transaction_date: '2026-12-06T14:24:00+02:00',
+    total_amount: '82.48', payment_method: 'CARD', status: 'COMPLETED',
+    items: [
+      { product_id: 1, product_name: 'Wireless Mouse', quantity: 2, unit_price: '19.99', subtotal: '39.98' },
+      { product_id: 2, product_name: 'Mechanical Keyboard', quantity: 1, unit_price: '42.50', subtotal: '42.50' },
+    ],
+  },
+  {
+    id: 203, sale_number: 'SALE-203', transaction_date: '2026-12-06T11:08:00+02:00',
+    total_amount: '12.00', payment_method: 'CASH', status: 'COMPLETED',
+    items: [{ product_id: 8, product_name: 'USB-C Cable', quantity: 2, unit_price: '6.00', subtotal: '12.00' }],
+  },
+  {
+    id: 202, sale_number: 'SALE-202', transaction_date: '2026-12-05T16:42:00+02:00',
+    total_amount: '149.00', payment_method: 'OTHER', status: 'COMPLETED',
+    items: [{ product_id: 12, product_name: 'Portable SSD 1TB', quantity: 1, unit_price: '149.00', subtotal: '149.00' }],
+  },
+  {
+    id: 201, sale_number: 'SALE-201', transaction_date: '2026-12-05T09:31:00+02:00',
+    total_amount: '35.98', payment_method: 'CASH', status: 'COMPLETED',
+    items: [{ product_id: 6, product_name: 'Desk Mat', quantity: 2, unit_price: '17.99', subtotal: '35.98' }],
+  },
+  {
+    id: 200, sale_number: 'SALE-200', transaction_date: '2026-12-04T13:05:00+02:00',
+    total_amount: '24.50', payment_method: 'CARD', status: 'COMPLETED',
+    items: [{ product_id: 9, product_name: 'HDMI Adapter', quantity: 1, unit_price: '24.50', subtotal: '24.50' }],
+  },
+  {
+    id: 199, sale_number: 'SALE-199', transaction_date: '2026-12-03T10:16:00+02:00',
+    total_amount: '58.00', payment_method: 'OTHER', status: 'COMPLETED',
+    items: [{ product_id: 14, product_name: 'Webcam', quantity: 1, unit_price: '58.00', subtotal: '58.00' }],
+  },
+]
+
+/** Temporary local data. Replace this binding with httpSalesHistoryApi when SCRUM-34 is deployed. */
+export const mockSalesHistoryApi: SalesHistoryApi = {
+  async list(page, signal) {
+    if (signal?.aborted) throw new DOMException('Request aborted', 'AbortError')
+    const perPage = 5
+    const start = (page - 1) * perPage
+    return {
+      data: seededSales.slice(start, start + perPage),
+      meta: {
+        current_page: page,
+        last_page: Math.max(1, Math.ceil(seededSales.length / perPage)),
+        per_page: perPage,
+        total: seededSales.length,
+      },
+    }
+  },
+  async getById(id, signal) {
+    if (signal?.aborted) throw new DOMException('Request aborted', 'AbortError')
+    const sale = seededSales.find((item) => item.id === id)
+    if (!sale) throw new SalesHistoryApiError('not_found', 'This sale could not be found.')
+    return sale
+  },
+}
+
+function isSaleHistoryPage(value: unknown): value is SaleHistoryPage {
+  if (typeof value !== 'object' || value === null) return false
+  const page = value as Partial<SaleHistoryPage>
+  return Array.isArray(page.data) && typeof page.meta === 'object' && page.meta !== null
+    && Number.isInteger(page.meta.current_page) && Number.isInteger(page.meta.last_page)
+    && Number.isInteger(page.meta.per_page) && Number.isInteger(page.meta.total)
+}
+
+function isCompletedSale(value: unknown): value is CompletedSale {
+  if (typeof value !== 'object' || value === null) return false
+  const sale = value as Partial<CompletedSale>
+  return Number.isSafeInteger(sale.id) && typeof sale.transaction_date === 'string'
+    && isSale(value)
+}
+
+/** HTTP adapter for the SCRUM-34 GET endpoints; supports Laravel's usual data envelope. */
+export const httpSalesHistoryApi: SalesHistoryApi = {
+  async list(page, signal) {
+    try {
+      const response = await api.get<SaleHistoryPage>('/api/sales', { params: { page }, signal })
+      if (!isSaleHistoryPage(response.data)) throw new SalesHistoryApiError('request', 'The sales history response was invalid.')
+      return response.data
+    } catch (error) {
+      throw normalizeSalesHistoryError(error)
+    }
+  },
+  async getById(id, signal) {
+    try {
+      const response = await api.get<{ data?: CompletedSale } | CompletedSale>(`/api/sales/${id}`, { signal })
+      const sale = typeof response.data === 'object' && response.data !== null && 'data' in response.data
+        ? response.data.data : response.data
+      if (!isCompletedSale(sale)) throw new SalesHistoryApiError('request', 'The sale details response was invalid.')
+      return sale
+    } catch (error) {
+      throw normalizeSalesHistoryError(error)
+    }
+  },
+}
+
+function normalizeSalesHistoryError(error: unknown): SalesHistoryApiError {
+  if (error instanceof SalesHistoryApiError) return error
+  if (isAxiosError(error) && error.response?.status === 404) {
+    return new SalesHistoryApiError('not_found', 'This sale could not be found.')
+  }
+  const failure = toApiError(error)
+  if (failure.kind === 'unauthenticated') return new SalesHistoryApiError('unauthenticated', failure.message)
+  return new SalesHistoryApiError('request', failure.message)
+}
+
+// Keep the screen API injectable and switch this one binding when SCRUM-34 is ready.
+export const salesHistoryApi: SalesHistoryApi = mockSalesHistoryApi
 
 interface SaleResponse {
   message: string

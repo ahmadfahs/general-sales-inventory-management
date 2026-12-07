@@ -20,6 +20,7 @@ const links = [
   { to: '/categories', label: 'Categories' },
   { to: '/products', label: 'Products' },
   { to: '/pos', label: 'POS' },
+  { to: '/sales/history', label: 'Sales history' },
   { to: '/inventory/stock-in', label: 'Receive stock' },
   { to: '/inventory/movements', label: 'Inventory history' },
 ]
