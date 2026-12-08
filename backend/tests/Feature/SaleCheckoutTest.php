@@ -440,14 +440,14 @@ class SaleCheckoutTest extends TestCase
             ->assertJsonPath('data.items.0.product_name', $product->name);
     }
 
-    public function test_checkout_rolls_back_all_changes_when_stock_movement_creation_fails(): void
+    public function test_scrum31_forced_checkout_failure_rolls_back_sale_items_stock_and_movements(): void
     {
         $user = User::factory()->create();
         $category = Category::factory()->create();
         $product = Product::factory()->create([
             'category_id' => $category->id,
             'selling_price' => 10,
-            'quantity' => 10,
+            'quantity' => 5,
         ]);
 
         \App\Models\StockMovement::creating(function () {
@@ -458,10 +458,10 @@ class SaleCheckoutTest extends TestCase
 
         try {
             $this->actingAs($user, 'sanctum')
+                ->withHeader('Idempotency-Key', (string) Str::uuid())
                 ->postJson('/api/sales', [
                     'items' => [['product_id' => $product->id, 'quantity' => 2]],
                     'payment_method' => 'CASH',
-                    'idempotency_key' => (string) Str::uuid(),
                 ]);
             $this->fail('Expected the stock movement creation to fail.');
         } catch (\RuntimeException $exception) {
@@ -477,7 +477,7 @@ class SaleCheckoutTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 0);
         $this->assertDatabaseHas('products', [
             'id' => $product->id,
-            'quantity' => 10,
+            'quantity' => 5,
         ]);
     }
 
