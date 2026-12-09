@@ -84,5 +84,4 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/stock-out', [StockOutController::class, 'store'])
         ->name('stock-out.store');
 
-    
 });
