@@ -10,6 +10,8 @@ import AuthenticatedLayout from './components/layout/AuthenticatedLayout'
 import CategoriesPage from './pages/CategoriesPage'
 import CatalogPage from './pages/CatalogPage'
 import PosPage from './features/pos/PosPage'
+import SalesHistoryPage from './features/sales/SalesHistoryPage'
+import SaleDetailsPage from './features/sales/SaleDetailsPage'
 
 // Redirect to the dashboard after successful owner setup.
 function SetupRoute() {
@@ -38,6 +40,8 @@ export default function App() {
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/products" element={<CatalogPage />} />
           <Route path="/pos" element={<PosPage />} />
+          <Route path="/sales/history" element={<SalesHistoryPage />} />
+          <Route path="/sales/:id" element={<SaleDetailsPage />} />
         </Route>
         <Route path="/employees/new" element={<CreateEmployeePage />} />
         <Route path="/inventory/stock-in" element={<StockInPage />} />

@@ -1,6 +1,7 @@
 import { api, ensureCsrfCookie, toApiError } from '../api/client.ts'
 import { classifySessionFailure } from '../api/auth.ts'
 import type { FieldErrors } from '../api/types.ts'
+import { isAxiosError } from 'axios'
 
 export type PaymentMethod = 'CASH' | 'CARD' | 'OTHER'
 
@@ -30,6 +31,104 @@ export interface Sale {
   status: string
   items: SaleItem[]
 }
+
+/** Read-only history fields returned by SCRUM-34. Prices remain saved sale values. */
+export interface CompletedSale extends Sale {
+  id: number
+  transaction_date: string
+}
+
+export interface SaleHistoryPage {
+  data: CompletedSale[]
+  meta: {
+    current_page: number
+    last_page: number
+    per_page: number
+    total: number
+  }
+}
+
+export interface SalesHistoryApi {
+  list: (page: number, signal?: AbortSignal) => Promise<SaleHistoryPage>
+  getById: (id: number, signal?: AbortSignal) => Promise<CompletedSale>
+}
+
+export type SalesHistoryFailureKind = 'not_found' | 'unauthenticated' | 'request'
+
+export class SalesHistoryApiError extends Error {
+  readonly kind: SalesHistoryFailureKind
+
+  constructor(kind: SalesHistoryFailureKind, message: string) {
+    super(message)
+    this.name = 'SalesHistoryApiError'
+    this.kind = kind
+  }
+}
+
+function isSaleHistoryPage(value: unknown): value is SaleHistoryPage {
+  if (typeof value !== 'object' || value === null) return false
+  const page = value as Partial<SaleHistoryPage>
+  return Array.isArray(page.data) && typeof page.meta === 'object' && page.meta !== null
+    && Number.isInteger(page.meta.current_page) && Number.isInteger(page.meta.last_page)
+    && Number.isInteger(page.meta.per_page) && Number.isInteger(page.meta.total)
+}
+
+function isCompletedSale(value: unknown): value is CompletedSale {
+  if (typeof value !== 'object' || value === null) return false
+  const sale = value as Partial<CompletedSale>
+  return Number.isSafeInteger(sale.id) && typeof sale.transaction_date === 'string'
+    && isSale(value)
+}
+
+/** Adapt the backend's `date` field to the UI's `transaction_date` name. */
+function withTransactionDate(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return value
+  const sale = value as Record<string, unknown>
+  return {
+    ...sale,
+    transaction_date: sale.transaction_date ?? sale.date,
+  }
+}
+
+/** HTTP adapter for the SCRUM-34 GET endpoints; supports Laravel's usual data envelope. */
+export const httpSalesHistoryApi: SalesHistoryApi = {
+  async list(page, signal) {
+    try {
+      const response = await api.get<SaleHistoryPage>('/api/sales', { params: { page }, signal })
+      if (!isSaleHistoryPage(response.data)) throw new SalesHistoryApiError('request', 'The sales history response was invalid.')
+      return {
+        ...response.data,
+        data: response.data.data.map((sale) => withTransactionDate(sale) as CompletedSale),
+      }
+    } catch (error) {
+      throw normalizeSalesHistoryError(error)
+    }
+  },
+  async getById(id, signal) {
+    try {
+      const response = await api.get<{ data?: CompletedSale } | CompletedSale>(`/api/sales/${id}`, { signal })
+      const sale = typeof response.data === 'object' && response.data !== null && 'data' in response.data
+        ? response.data.data : response.data
+      const normalizedSale = withTransactionDate(sale)
+      if (!isCompletedSale(normalizedSale)) throw new SalesHistoryApiError('request', 'The sale details response was invalid.')
+      return normalizedSale
+    } catch (error) {
+      throw normalizeSalesHistoryError(error)
+    }
+  },
+}
+
+function normalizeSalesHistoryError(error: unknown): SalesHistoryApiError {
+  if (error instanceof SalesHistoryApiError) return error
+  if (isAxiosError(error) && error.response?.status === 404) {
+    return new SalesHistoryApiError('not_found', 'This sale could not be found.')
+  }
+  const failure = toApiError(error)
+  if (failure.kind === 'unauthenticated') return new SalesHistoryApiError('unauthenticated', failure.message)
+  return new SalesHistoryApiError('request', failure.message)
+}
+
+export const salesHistoryApi: SalesHistoryApi = httpSalesHistoryApi
 
 interface SaleResponse {
   message: string
