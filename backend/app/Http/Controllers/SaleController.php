@@ -9,15 +9,85 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SaleController extends Controller
 {
+    /**
+     * Display paginated completed sales.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        $sales = Sale::query()
+            ->whereRaw('LOWER(status) = ?', ['completed'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($validated['per_page'] ?? 15);
+
+        return response()->json([
+            'data' => $sales->getCollection()->map(fn (Sale $sale): array => [
+                'id' => $sale->id,
+                'sale_number' => $sale->sale_number,
+                'date' => $sale->created_at?->toISOString(),
+                'total_amount' => $sale->total_amount,
+                'payment_method' => $sale->payment_method,
+                'status' => $sale->status,
+            ])->values(),
+
+            'meta' => [
+                'current_page' => $sales->currentPage(),
+                'per_page' => $sales->perPage(),
+                'total' => $sales->total(),
+                'last_page' => $sales->lastPage(),
+            ],
+        ]);
+    }
+
+    /**
+     * Display one completed sale with its original item details.
+     */
+    public function show(int $id): JsonResponse
+    {
+        $sale = Sale::query()
+            ->whereRaw('LOWER(status) = ?', ['completed'])
+            ->with('saleItems.product')
+            ->findOrFail($id);
+
+        return response()->json([
+            'data' => [
+                'id' => $sale->id,
+                'sale_number' => $sale->sale_number,
+                'date' => $sale->created_at?->toISOString(),
+                'total_amount' => $sale->total_amount,
+                'payment_method' => $sale->payment_method,
+                'status' => $sale->status,
+
+                'items' => $sale->saleItems->map(fn (SaleItem $item): array => [
+                    'product_id' => (int) $item->product_id,
+                    'product_name' => $item->product?->name ?? 'Deleted product',
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'subtotal' => $item->subtotal,
+                ])->values(),
+            ],
+        ]);
+    }
+
+    /**
+     * Complete a sale and deduct stock atomically.
+     */
     public function store(StoreSaleRequest $request): JsonResponse
     {
         $validated = $request->validated();
+
         $existingSale = Sale::where('user_id', $request->user()->id)
             ->where('idempotency_key', $validated['idempotency_key'])
             ->first();
@@ -28,6 +98,7 @@ class SaleController extends Controller
 
         try {
             $result = DB::transaction(function () use ($validated, $request) {
+
                 // Catch a sale that committed after the initial lookup.
                 $existingSale = Sale::where('user_id', $request->user()->id)
                     ->where('idempotency_key', $validated['idempotency_key'])
@@ -50,8 +121,7 @@ class SaleController extends Controller
                     ->get()
                     ->keyBy('id');
 
-                // Same-product retries serialize on the product lock. Check again
-                // before stock validation so a completed checkout replays cleanly.
+                // Check again before stock validation.
                 $existingSale = Sale::where('user_id', $request->user()->id)
                     ->where('idempotency_key', $validated['idempotency_key'])
                     ->lockForUpdate()
@@ -104,6 +174,7 @@ class SaleController extends Controller
 
                 foreach ($saleItems as $item) {
                     $product = $item['product'];
+
                     $before_quantity = $product->quantity;
                     $after_quantity = $before_quantity - $item['quantity'];
 
@@ -133,7 +204,9 @@ class SaleController extends Controller
 
                 return $sale;
             }, 3);
+
         } catch (UniqueConstraintViolationException $exception) {
+
             // A concurrent request may have inserted this user's key first.
             $existingSale = Sale::where('user_id', $request->user()->id)
                 ->where('idempotency_key', $validated['idempotency_key'])
@@ -153,6 +226,9 @@ class SaleController extends Controller
         return $this->saleResponse($result, 201);
     }
 
+    /**
+     * Format the checkout response.
+     */
     private function saleResponse(Sale $sale, int $status = 200): JsonResponse
     {
         $sale->loadMissing('saleItems.product');
@@ -164,6 +240,7 @@ class SaleController extends Controller
                 'total_amount' => $sale->total_amount,
                 'payment_method' => $sale->payment_method,
                 'status' => $sale->status,
+
                 'items' => $sale->saleItems->map(fn (SaleItem $item): array => [
                     'product_id' => (int) $item->product_id,
                     'product_name' => $item->product?->name ?? 'Deleted product',
@@ -175,6 +252,9 @@ class SaleController extends Controller
         ], $status);
     }
 
+    /**
+     * Check whether an idempotency retry matches the original checkout.
+     */
     private function matchesRequest(Sale $sale, array $validated): bool
     {
         $sale->loadMissing('saleItems');
@@ -201,9 +281,12 @@ class SaleController extends Controller
             && $existingItems === $requestedItems;
     }
 
+    /**
+     * Return an existing sale or an idempotency conflict.
+     */
     private function idempotencyResponse(Sale $sale, array $validated): JsonResponse
     {
-        if (! $this->matchesRequest($sale, $validated)) {
+        if (!$this->matchesRequest($sale, $validated)) {
             return response()->json([
                 'message' => 'This idempotency key has already been used for a different checkout.',
             ], 409);
@@ -212,11 +295,15 @@ class SaleController extends Controller
         return $this->saleResponse($sale);
     }
 
+    /**
+     * Generate a unique sale number.
+     */
     private function generateSaleNumber(): string
     {
         do {
             $saleNumber = 'SALE-' . now()->format('Ymd') . '-'
                 . strtoupper(Str::random(8));
+
         } while (Sale::where('sale_number', $saleNumber)->exists());
 
         return $saleNumber;

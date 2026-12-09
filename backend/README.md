@@ -175,6 +175,59 @@ Reusing an ID for another user, product, or quantity returns `409`. Missing or i
 
 Results are ordered by date descending, then ID descending, with 25 records per page. The response includes Laravel pagination `meta` (`current_page`, `last_page`, `per_page`, `total`) and links. Invalid page parameters return `422`; signed-out requests return `401`. Receipt retry data, user email/password, and product prices are excluded. No new migration is required for this read endpoint.
 
+## Sales History API
+
+Sales history is available to every authenticated user in the store. The MVP uses one database per physical store and all authenticated users share its operational data.
+
+`GET /api/sales?page=1&per_page=15` returns completed sales, newest first (creation timestamp descending, then sale ID descending). `per_page` defaults to 15 and must be between 1 and 100; `page` must be a positive integer. Example response:
+
+```json
+{
+  "data": [
+    {
+      "id": 42,
+      "sale_number": "SALE-20261209-AB12CD34",
+      "date": "2026-12-09T10:30:00.000000Z",
+      "total_amount": "30.00",
+      "payment_method": "CASH",
+      "status": "COMPLETED"
+    }
+  ],
+  "meta": {
+    "current_page": 1,
+    "per_page": 15,
+    "total": 1,
+    "last_page": 1
+  }
+}
+```
+
+`GET /api/sales/{id}` returns one completed sale with its saved item details. Example response:
+
+```json
+{
+  "data": {
+    "id": 42,
+    "sale_number": "SALE-20261209-AB12CD34",
+    "date": "2026-12-09T10:30:00.000000Z",
+    "total_amount": "30.00",
+    "payment_method": "CASH",
+    "status": "COMPLETED",
+    "items": [
+      {
+        "product_id": 7,
+        "product_name": "Laptop",
+        "quantity": 2,
+        "unit_price": "15.00",
+        "subtotal": "30.00"
+      }
+    ]
+  }
+}
+```
+
+Item unit prices and subtotals are read from the sale records, so later product price edits do not change historical amounts. Product soft deletion does not remove historical sale details. A soft-deleted product's last known name is returned; if its record is unavailable, the name is `Deleted product`. Unauthenticated requests return `401`, and an unknown or non-completed sale ID returns `404`.
+
 ## Backend Structure
 
 ```text

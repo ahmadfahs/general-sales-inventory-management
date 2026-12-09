@@ -33,6 +33,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy']);
 
     // Sales
+    Route::get('/sales', [SaleController::class, 'index'])
+        ->name('sales.index');
+
+    Route::get('/sales/{sale}', [SaleController::class, 'show'])
+        ->name('sales.show');
+
     Route::post('/sales', [SaleController::class, 'store'])
         ->name('sales.store');
 
@@ -77,4 +83,5 @@ Route::middleware('auth:sanctum')->group(function () {
     // Stock Out
     Route::post('/stock-out', [StockOutController::class, 'store'])
         ->name('stock-out.store');
+
 });
