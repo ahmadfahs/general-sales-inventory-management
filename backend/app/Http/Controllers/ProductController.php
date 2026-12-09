@@ -87,4 +87,11 @@ class ProductController extends Controller
             'data' => $updated,
         ]);
     }
+
+    public function destroy(Product $product): JsonResponse
+    {
+        $product->delete();
+
+        return response()->json(['message' => 'Product deleted successfully.', 'data' => null]);
+    }
 }

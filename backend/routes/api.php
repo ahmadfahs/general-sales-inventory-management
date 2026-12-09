@@ -55,6 +55,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/categories/{category}', [CategoryController::class, 'update'])
         ->name('categories.update');
 
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])
+        ->name('categories.destroy');
+
     // Products
     Route::get('/products', [ProductController::class, 'index'])
         ->name('products.index');
@@ -64,6 +67,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::put('/products/{product}', [ProductController::class, 'update'])
         ->name('products.update');
+
+    Route::delete('/products/{product}', [ProductController::class, 'destroy'])
+        ->name('products.destroy');
 
     // Product options for the inventory history filters (legacy path used by SCRUM-30).
     Route::get('/inventory/movement-products', [StockMovementController::class, 'products']);

@@ -56,6 +56,15 @@ export function toApiError(error: unknown): ApiError {
     }
   }
 
+  // 409: the request is valid, but conflicts with current application data.
+  if (status === 409) {
+    return {
+      kind: 'conflict',
+      message: body.message ?? 'This action conflicts with the current data.',
+      fieldErrors: {},
+    }
+  }
+
   // 401: nobody is logged in (no valid session cookie).
   if (status === 401) {
     return { kind: 'unauthenticated', message: 'You are not signed in.', fieldErrors: {} }

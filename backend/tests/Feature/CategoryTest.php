@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,8 +20,33 @@ class CategoryTest extends TestCase
         $this->getJson('/api/categories')->assertUnauthorized();
         $this->postJson('/api/categories', ['name' => 'New'])->assertUnauthorized();
         $this->putJson('/api/categories/'.$category->id, ['name' => 'Changed'])->assertUnauthorized();
+        $this->deleteJson('/api/categories/'.$category->id)->assertUnauthorized();
         $this->assertDatabaseCount('categories', 1);
         $this->assertSame('Original', $category->fresh()->name);
+    }
+
+    public function test_an_empty_category_can_be_deleted(): void
+    {
+        $category = Category::create(['name' => 'Unused']);
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->deleteJson('/api/categories/'.$category->id)
+            ->assertOk()->assertJsonPath('data', null);
+        $this->assertDatabaseMissing('categories', ['id' => $category->id]);
+    }
+
+    public function test_category_deletion_is_rejected_for_active_and_soft_deleted_products(): void
+    {
+        $category = Category::create(['name' => 'Occupied']);
+        $active = Product::factory()->create(['category_id' => $category->id]);
+        $deleted = Product::factory()->create(['category_id' => $category->id]);
+        $deleted->delete();
+        $this->actingAs(User::factory()->create(), 'sanctum');
+
+        $this->deleteJson('/api/categories/'.$category->id)->assertConflict()
+            ->assertJsonPath('message', 'This category still has products assigned. Reassign the products before deleting the category.');
+        $active->delete();
+        $this->deleteJson('/api/categories/'.$category->id)->assertConflict();
+        $this->assertDatabaseHas('categories', ['id' => $category->id]);
     }
 
     public function test_api_errors_are_json_even_without_an_accept_header(): void

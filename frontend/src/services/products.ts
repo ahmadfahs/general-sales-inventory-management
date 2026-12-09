@@ -30,6 +30,7 @@ export interface ProductsApi {
   list: (signal?: AbortSignal, search?: string) => Promise<Product[]>
   create: (input: ProductInput) => Promise<Product>
   update: (id: number, input: ProductUpdateInput) => Promise<Product>
+  delete: (id: number) => Promise<void>
 }
 
 const endpoint = '/api/products'
@@ -44,4 +45,7 @@ export const productsApi: ProductsApi = {
   },
   create: (input) => catalogRequest(() => api.post<CatalogResponse<Product>>(endpoint, input), true),
   update: (id, input) => catalogRequest(() => api.put<CatalogResponse<Product>>(`${endpoint}/${id}`, input), true),
+  delete: async (id) => {
+    await catalogRequest(() => api.delete<CatalogResponse<null>>(`${endpoint}/${id}`), true)
+  },
 }

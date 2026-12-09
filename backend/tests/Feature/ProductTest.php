@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\SaleItem;
+use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -90,6 +92,37 @@ class ProductTest extends TestCase
 
         $this->getJson('/api/products')->assertOk()->assertJsonPath('data', []);
         $this->postJson('/api/products', $input)->assertUnprocessable()->assertJsonValidationErrors(['sku', 'barcode']);
+    }
+
+    public function test_an_authenticated_user_can_soft_delete_a_product_without_breaking_history(): void
+    {
+        $product = Product::factory()->create();
+        $saleItem = SaleItem::factory()->create(['product_id' => $product->id]);
+        $movement = new StockMovement;
+        $movement->forceFill([
+            'product_id' => $product->id,
+            'user_id' => User::factory()->create()->id,
+            'type' => 'stock_in', 'quantity' => 2, 'before_quantity' => 0, 'after_quantity' => 2,
+        ])->save();
+
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->deleteJson('/api/products/'.$product->id)
+            ->assertOk()->assertJsonPath('data', null);
+
+        $this->assertSoftDeleted('products', ['id' => $product->id]);
+        $this->assertDatabaseHas('sale_items', ['id' => $saleItem->id, 'product_id' => $product->id]);
+        $this->assertDatabaseHas('stock_movements', ['id' => $movement->id, 'product_id' => $product->id]);
+        $this->assertSame($product->id, $saleItem->fresh()->product->id);
+        $this->assertSame($product->id, $movement->fresh()->product->id);
+        $this->getJson('/api/products')->assertOk()->assertJsonMissing(['id' => $product->id]);
+        $this->getJson('/api/products?search='.$product->sku)->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_guests_cannot_delete_products(): void
+    {
+        $product = Product::factory()->create();
+        $this->deleteJson('/api/products/'.$product->id)->assertUnauthorized();
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'deleted_at' => null]);
     }
 
     public function test_required_fields_are_reported_together(): void
