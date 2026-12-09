@@ -20,7 +20,7 @@ export interface SetupOwnerPayload {
 export type FieldErrors = Record<string, string[]>
 
 // The kinds of failure the UI needs to tell apart.
-export type ApiErrorKind = 'validation' | 'forbidden' | 'unauthenticated' | 'rate_limited' | 'network' | 'server'
+export type ApiErrorKind = 'validation' | 'conflict' | 'forbidden' | 'unauthenticated' | 'rate_limited' | 'network' | 'server'
 
 // One clean error shape, so pages never have to read raw axios errors.
 export interface ApiError {
