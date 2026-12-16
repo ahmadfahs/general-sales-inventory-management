@@ -284,6 +284,31 @@ class SaleCheckoutTest extends TestCase
         $this->assertEquals('15.00', $product->fresh()->selling_price);
     }
 
+    public function test_sale_item_keeps_original_product_name_after_rename_and_soft_delete(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::factory()->create([
+            'name' => 'Original lamp name',
+            'quantity' => 5,
+            'selling_price' => 10,
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'idempotency_key' => (string) Str::uuid(),
+                'items' => [['product_id' => $product->id, 'quantity' => 1]],
+                'payment_method' => 'CASH',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.items.0.product_name', 'Original lamp name');
+
+        $saleItem = SaleItem::firstOrFail();
+        $product->update(['name' => 'Renamed lamp']);
+        $product->delete();
+
+        $this->assertSame('Original lamp name', $saleItem->fresh()->product_name);
+    }
+
     public function test_same_idempotency_key_does_not_create_duplicate_sale(): void
     {
         $user = User::factory()->create();

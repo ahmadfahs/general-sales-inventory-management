@@ -62,6 +62,13 @@ Route::middleware('auth:sanctum')->group(function () {
     ->name('stock-in.store');
 
     // Sale management
+    Route::get('/sales', [SaleController::class, 'index'])
+        ->name('sales.index');
+
+    Route::get('/sales/{id}', [SaleController::class, 'show'])
+        ->whereNumber('id')
+        ->name('sales.show');
+
     Route::post('/sales', [SaleController::class, 'store'])
         ->name('sales.store');
 });

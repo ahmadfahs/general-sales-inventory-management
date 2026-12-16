@@ -144,9 +144,9 @@ function isCompletedSale(value: unknown): value is CompletedSale {
 export const httpSalesHistoryApi: SalesHistoryApi = {
   async list(page, signal) {
     try {
-      const response = await api.get<SaleHistoryPage>('/api/sales', { params: { page }, signal })
+      const response = await api.get<SaleHistoryPage & { message?: string }>('/api/sales', { params: { page }, signal })
       if (!isSaleHistoryPage(response.data)) throw new SalesHistoryApiError('request', 'The sales history response was invalid.')
-      return response.data
+      return { data: response.data.data, meta: response.data.meta }
     } catch (error) {
       throw normalizeSalesHistoryError(error)
     }
@@ -174,8 +174,8 @@ function normalizeSalesHistoryError(error: unknown): SalesHistoryApiError {
   return new SalesHistoryApiError('request', failure.message)
 }
 
-// Keep the screen API injectable and switch this one binding when SCRUM-34 is ready.
-export const salesHistoryApi: SalesHistoryApi = mockSalesHistoryApi
+// Keep the mock available for tests and local fallback scenarios.
+export const salesHistoryApi: SalesHistoryApi = httpSalesHistoryApi
 
 interface SaleResponse {
   message: string

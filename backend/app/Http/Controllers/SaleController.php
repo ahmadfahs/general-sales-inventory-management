@@ -9,12 +9,54 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SaleController extends Controller
 {
+    public function index(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        // Sales history is store-wide for authenticated users, per the product policy.
+        $sales = Sale::query()
+            ->whereRaw('UPPER(status) = ?', ['COMPLETED'])
+            ->with('saleItems')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(25, ['*'], 'page', $validated['page'] ?? 1);
+
+        return response()->json([
+            'message' => 'Sales retrieved successfully.',
+            'data' => $sales->getCollection()
+                ->map(fn (Sale $sale): array => $this->historySaleData($sale))
+                ->values(),
+            'meta' => [
+                'current_page' => $sales->currentPage(),
+                'last_page' => $sales->lastPage(),
+                'per_page' => $sales->perPage(),
+                'total' => $sales->total(),
+            ],
+        ]);
+    }
+
+    public function show(int $id): JsonResponse
+    {
+        $sale = Sale::query()
+            ->whereRaw('UPPER(status) = ?', ['COMPLETED'])
+            ->with('saleItems')
+            ->findOrFail($id);
+
+        return response()->json([
+            'message' => 'Sale retrieved successfully.',
+            'data' => $this->historySaleData($sale),
+        ]);
+    }
+
     public function store(StoreSaleRequest $request): JsonResponse
     {
         $validated = $request->validated();
@@ -106,6 +148,7 @@ class SaleController extends Controller
                     SaleItem::create([
                         'sale_id' => $sale->id,
                         'product_id' => $product->id,
+                        'product_name' => $product->name,
                         'quantity' => $item['quantity'],
                         'unit_price' => $item['unit_price'],
                         'subtotal' => $item['subtotal'],
@@ -151,7 +194,7 @@ class SaleController extends Controller
 
     private function saleResponse(Sale $sale, int $status = 200): JsonResponse
     {
-        $sale->loadMissing('saleItems.product');
+        $sale->loadMissing('saleItems');
 
         return response()->json([
             'message' => 'Sale completed successfully.',
@@ -162,13 +205,33 @@ class SaleController extends Controller
                 'status' => $sale->status,
                 'items' => $sale->saleItems->map(fn (SaleItem $item): array => [
                     'product_id' => (int) $item->product_id,
-                    'product_name' => $item->product?->name ?? '',
+                    'product_name' => $item->product_name ?? '',
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price,
                     'subtotal' => $item->subtotal,
                 ])->values(),
             ],
         ], $status);
+    }
+
+    /** @return array<string, mixed> */
+    private function historySaleData(Sale $sale): array
+    {
+        return [
+            'id' => (int) $sale->id,
+            'sale_number' => $sale->sale_number,
+            'transaction_date' => $sale->created_at?->toISOString() ?? '',
+            'total_amount' => $sale->total_amount,
+            'payment_method' => $sale->payment_method,
+            'status' => strtoupper($sale->status),
+            'items' => $sale->saleItems->map(fn (SaleItem $item): array => [
+                'product_id' => (int) $item->product_id,
+                'product_name' => $item->product_name ?? '',
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price,
+                'subtotal' => $item->subtotal,
+            ])->values(),
+        ];
     }
 
     private function matchesRequest(Sale $sale, array $validated): bool
