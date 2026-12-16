@@ -94,7 +94,7 @@ export default function CreateEmployeePage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-linear-to-b from-blue-50 via-page to-blue-50/50 px-4 py-8">
+    <section className="flex w-full justify-center py-4">
       <div className="w-full max-w-lg">
         <div className="rounded-3xl bg-white p-6 shadow-xl shadow-blue-900/5 sm:p-8">
           <div className="flex items-center gap-4">
@@ -179,6 +179,6 @@ export default function CreateEmployeePage() {
           </Link>
         </p>
       </div>
-    </main>
+    </section>
   )
 }
