@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import SetupOwnerPage from './features/auth/SetupOwnerPage'
 import LoginPage from './features/auth/LoginPage'
 import DashboardPlaceholder from './features/dashboard/DashboardPlaceholder'
@@ -12,6 +12,7 @@ import CatalogPage from './pages/CatalogPage'
 import PosPage from './features/pos/PosPage'
 import SalesHistoryPage from './features/sales/SalesHistoryPage'
 import SaleDetailsPage from './features/sales/SaleDetailsPage'
+import type { AuthenticatedOutlet } from './components/layout/AuthenticatedLayout'
 
 // Redirect to the dashboard after successful owner setup.
 function SetupRoute() {
@@ -29,6 +30,11 @@ function LoginRoute() {
   />
 }
 
+function OwnerRoute() {
+  const { user } = useOutletContext<AuthenticatedOutlet>()
+  return user.is_owner ? <Outlet /> : <Navigate to="/dashboard" replace />
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -42,11 +48,13 @@ export default function App() {
           <Route path="/pos" element={<PosPage />} />
           <Route path="/sales/history" element={<SalesHistoryPage />} />
           <Route path="/sales/:id" element={<SaleDetailsPage />} />
+          <Route element={<OwnerRoute />}>
+            <Route path="/employees/new" element={<CreateEmployeePage />} />
+          </Route>
+          <Route path="/inventory/stock-in" element={<StockInPage />} />
+          <Route path="/inventory/stock-out" element={<StockOutPage />} />
+          <Route path="/inventory/movements" element={<InventoryHistoryPage />} />
         </Route>
-        <Route path="/employees/new" element={<CreateEmployeePage />} />
-        <Route path="/inventory/stock-in" element={<StockInPage />} />
-        <Route path="/inventory/stock-out" element={<StockOutPage />} />
-        <Route path="/inventory/movements" element={<InventoryHistoryPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
