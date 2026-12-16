@@ -36,7 +36,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/sales', [SaleController::class, 'index'])
         ->name('sales.index');
 
-    Route::get('/sales/{sale}', [SaleController::class, 'show'])
+    Route::get('/sales/{id}', [SaleController::class, 'show'])
+        ->whereNumber('id')
         ->name('sales.show');
 
     Route::post('/sales', [SaleController::class, 'store'])

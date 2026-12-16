@@ -51,6 +51,7 @@ class SaleHistoryTest extends TestCase
         SaleItem::factory()->create([
             'sale_id' => $sale->id,
             'product_id' => $product->id,
+            'product_name' => 'Laptop',
             'quantity' => 2,
             'unit_price' => 15,
             'subtotal' => 30,
@@ -125,6 +126,7 @@ class SaleHistoryTest extends TestCase
         SaleItem::factory()->create([
             'sale_id' => $sale->id,
             'product_id' => $product->id,
+            'product_name' => 'Laptop',
             'quantity' => 2,
             'unit_price' => 15,
             'subtotal' => 30,

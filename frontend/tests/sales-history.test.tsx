@@ -149,7 +149,7 @@ describe('sales history HTTP adapter', () => {
     api.defaults.adapter = async (config) => {
       requests.push(config)
       const data = config.url === '/api/sales'
-        ? oneSalePage
+        ? { message: 'Sales retrieved successfully.', ...oneSalePage }
         : { message: 'Sale retrieved.', data: sale }
       return { data, status: 200, statusText: 'OK', headers: {}, config }
     }
