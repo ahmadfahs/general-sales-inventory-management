@@ -16,6 +16,8 @@ class StockMovement extends Model
         'after_quantity',
         'receipt_id',
         'receipt_response',
+        'submission_id',
+        'submission_response',
         'reason',
         'reference_type',
         'reference_id',
@@ -30,13 +32,14 @@ class StockMovement extends Model
             'before_quantity' => 'integer',
             'after_quantity' => 'integer',
             'receipt_response' => 'array',
+            'submission_response' => 'array',
             'reference_id' => 'integer',
         ];
     }
 
     public function product(): BelongsTo
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(Product::class)->withTrashed();
     }
 
     public function user(): BelongsTo

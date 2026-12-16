@@ -54,6 +54,7 @@ class StockMovementHistoryTest extends TestCase
 
         $response = $this->getJson('/api/inventory/movements')->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $receipt->json('movement_id'))
+            ->assertJsonPath('data.0.reference', $payload['receipt_id'])
             ->assertJsonPath('data.0.type', 'stock_in')
             ->assertJsonPath('data.0.quantity_before', 10)
             ->assertJsonPath('data.0.quantity_after', 15)
@@ -74,6 +75,21 @@ class StockMovementHistoryTest extends TestCase
             ->assertJsonPath('data.0.product.name', $product->name)
             ->assertJsonPath('data.0.product.sku', $product->sku)
             ->assertJsonPath('data.0.product.deleted', true);
+    }
+
+    public function test_product_filter_options_include_products_with_history_even_after_deletion(): void
+    {
+        $user = User::factory()->create();
+        $product = Product::factory()->create();
+        Product::factory()->create();
+        $this->movement($product, $user);
+        $product->delete();
+
+        $this->actingAs($user, 'sanctum')->getJson('/api/inventory/movement-products')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $product->id)
+            ->assertJsonPath('data.0.name', $product->name)
+            ->assertJsonPath('data.0.sku', $product->sku);
     }
 
     public function test_movements_are_sorted_by_date_then_reference_newest_first(): void
@@ -121,16 +137,66 @@ class StockMovementHistoryTest extends TestCase
         }
     }
 
+    public function test_history_filters_by_product_type_and_inclusive_date_range(): void
+    {
+        $user = User::factory()->create();
+        $selectedProduct = Product::factory()->create();
+        $otherProduct = Product::factory()->create();
+        $firstDay = $this->movement($selectedProduct, $user, [
+            'type' => 'stock_in', 'created_at' => '2026-12-01 00:00:00',
+        ]);
+        $lastDay = $this->movement($selectedProduct, $user, [
+            'type' => 'stock_in', 'created_at' => '2026-12-03 23:59:59',
+        ]);
+        $this->movement($selectedProduct, $user, [
+            'type' => 'stock_out', 'created_at' => '2026-12-02 12:00:00',
+        ]);
+        $this->movement($otherProduct, $user, [
+            'type' => 'stock_in', 'created_at' => '2026-12-02 12:00:00',
+        ]);
+        $this->movement($selectedProduct, $user, [
+            'type' => 'stock_in', 'created_at' => '2026-11-30 23:59:59',
+        ]);
+
+        $response = $this->actingAs($user, 'sanctum')->getJson('/api/inventory/movements?'.http_build_query([
+            'product_id' => $selectedProduct->id,
+            'type' => 'stock_in',
+            'from_date' => '2026-12-01',
+            'to_date' => '2026-12-03',
+        ]))->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.total', 2);
+
+        $this->assertSame([$lastDay->id, $firstDay->id], array_column($response->json('data'), 'id'));
+    }
+
+    public function test_invalid_history_filters_are_rejected(): void
+    {
+        $this->actingAs(User::factory()->create(), 'sanctum');
+        $this->getJson('/api/inventory/movements?product_id=0')->assertUnprocessable()->assertJsonValidationErrors('product_id');
+        $this->getJson('/api/inventory/movements?from_date=not-a-date')->assertUnprocessable()->assertJsonValidationErrors('from_date');
+        $this->getJson('/api/inventory/movements?type=invalid')->assertUnprocessable()->assertJsonValidationErrors('type');
+        $this->getJson('/api/inventory/movements?from_date=2026-12-03&to_date=2026-12-02')
+            ->assertUnprocessable()->assertJsonValidationErrors('to_date');
+    }
+
     public function test_private_fields_are_not_exposed(): void
     {
         $user = User::factory()->create();
         $product = Product::factory()->create();
-        $this->movement($product, $user, ['receipt_id' => (string) Str::uuid(), 'receipt_response' => ['internal' => 'private response']]);
+        $receiptId = (string) Str::uuid();
+        $reason = 'Damaged during handling';
+        $this->movement($product, $user, [
+            'type' => 'stock_out',
+            'reason' => $reason,
+            'receipt_id' => $receiptId,
+            'receipt_response' => ['internal' => 'private response'],
+        ]);
 
         $response = $this->actingAs($user, 'sanctum')->getJson('/api/inventory/movements')->assertOk();
-        $this->assertSame([
-        'id','type','quantity','quantity_before','quantity_after','created_at','product','user',
-        ], array_keys($response->json('data.0')));
+        $this->assertSame(['id', 'reference', 'type', 'quantity', 'quantity_before', 'quantity_after', 'reason', 'created_at', 'product', 'user'],
+            array_keys($response->json('data.0')));
+        $this->assertSame($receiptId, $response->json('data.0.reference'));
+        $this->assertSame($reason, $response->json('data.0.reason'));
+        $this->assertArrayNotHasKey('receipt_response', $response->json('data.0'));
         $this->assertSame(['id', 'name'], array_keys($response->json('data.0.user')));
         $this->assertSame(['id', 'name', 'sku', 'deleted'], array_keys($response->json('data.0.product')));
     }

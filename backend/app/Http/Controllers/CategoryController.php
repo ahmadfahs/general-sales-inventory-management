@@ -35,4 +35,17 @@ class CategoryController extends Controller
             'data' => $category->refresh(),
         ]);
     }
+
+    public function destroy(Category $category): JsonResponse
+    {
+        if ($category->products()->withTrashed()->exists()) {
+            return response()->json([
+                'message' => 'This category still has products assigned. Reassign the products before deleting the category.',
+            ], 409);
+        }
+
+        $category->delete();
+
+        return response()->json(['message' => 'Category deleted successfully.', 'data' => null]);
+    }
 }

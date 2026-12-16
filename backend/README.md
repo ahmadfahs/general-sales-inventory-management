@@ -40,10 +40,7 @@ php artisan key:generate
 
 ### 4. Configure the Database
 
-1. Start your local MySQL server.
-2. Create a database named `general_sales_inventory`.
-3. Open the `.env` file.
-4. Configure your database credentials:
+The default `.env.example` uses SQLite for a quick local setup. For local MySQL, create a database named `general_sales_inventory` and configure `.env` with your local connection details:
 
 ```env
 DB_CONNECTION=mysql
@@ -54,7 +51,57 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-Use your own local MySQL credentials.
+Use your own local MySQL credentials. Keep `.env` uncommitted.
+
+### Shared developer database (TiDB Cloud Starter)
+
+The team uses a TiDB Cloud Starter MySQL-compatible instance for shared development data. It is separate from any store database and must contain test data only. TiDB Starter has monthly free quotas; when a free quota is reached, new connections are restricted until it resets. See the [TiDB Cloud Starter limits](https://docs.pingcap.com/tidbcloud/serverless-limitations/).
+
+Each developer needs access to the TiDB Cloud organization and must add their current public IP address to the instance's IP access list. Do not allow all IP addresses. In the TiDB Cloud console, open the instance, select **Connect**, keep **Public**, and use the MySQL-compatible connection details. Generate and securely save the database password, and download the CA certificate for TLS.
+
+In the instance SQL Editor, create the shared development schema if it does not already exist:
+
+```sql
+CREATE DATABASE general_sales_inventory_dev;
+```
+
+Configure each developer's local `backend/.env` using the instance details. Do not copy credentials from another developer or commit this file:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=<TiDB public host>
+DB_PORT=4000
+DB_DATABASE=general_sales_inventory_dev
+DB_USERNAME=<TiDB username, including its instance prefix>
+DB_PASSWORD=<your TiDB password>
+MYSQL_ATTR_SSL_CA=<absolute path to your downloaded CA certificate>
+```
+
+On Windows, use forward slashes in the CA path, for example `C:/Users/YourName/certs/tidb-ca.pem`. The certificate path is local to each developer's machine. Keep the CA certificate file; do not paste its contents into the README. Store the password in a password manager and never commit it.
+
+Run migrations from `backend` to initialize or update the shared development schema:
+
+```bash
+php artisan migrate
+```
+
+All developers connected to `general_sales_inventory_dev` see the same records. Use only disposable development data in this schema; coordinate before clearing or reseeding it.
+
+### Automated test database
+
+`phpunit.xml` sets the test database name to `sales_system_test` and uses the MySQL connection. Create this separate schema once in TiDB's SQL Editor:
+
+```sql
+CREATE DATABASE sales_system_test;
+```
+
+The test suite migrates and resets tables in this schema. Keep it dedicated to automated tests and never put shared development or store data in it. Run tests from `backend` with:
+
+```bash
+php artisan test
+```
+
+The `MySqlConcurrentOperationsTest` checks concurrent sales and stock-in behavior using independent connections. It requires the MySQL connection and a reachable test database.
 
 ### 5. Run Migrations
 
@@ -83,7 +130,7 @@ Backend URL: http://127.0.0.1:8000
 ## Important Notes
 
 - Never commit your `.env` file.
-- Each developer must configure their own local database.
+- Developers can use their own SQLite/MySQL database or the shared TiDB development schema described above.
 - Do not modify migrations that have already been shared and run by teammates; create new migrations instead.
 - Pull the latest changes before starting work.
 - Follow the team's Git branch and Pull Request workflow.
@@ -174,6 +221,59 @@ Reusing an ID for another user, product, or quantity returns `409`. Missing or i
 `GET /api/inventory/movements?page=1` requires a signed-in session. Owners and employees can read store history. It returns `data` with movement references, types, quantities, before/after stock, ISO timestamps, product name/SKU/deletion status, and the recording user's ID/name. Deleted products remain visible in historical records.
 
 Results are ordered by date descending, then ID descending, with 25 records per page. The response includes Laravel pagination `meta` (`current_page`, `last_page`, `per_page`, `total`) and links. Invalid page parameters return `422`; signed-out requests return `401`. Receipt retry data, user email/password, and product prices are excluded. No new migration is required for this read endpoint.
+
+## Sales History API
+
+Sales history is available to every authenticated user in the store. The MVP uses one database per physical store and all authenticated users share its operational data.
+
+`GET /api/sales?page=1&per_page=15` returns completed sales, newest first (creation timestamp descending, then sale ID descending). `per_page` defaults to 15 and must be between 1 and 100; `page` must be a positive integer. Example response:
+
+```json
+{
+  "data": [
+    {
+      "id": 42,
+      "sale_number": "SALE-20261209-AB12CD34",
+      "date": "2026-12-09T10:30:00.000000Z",
+      "total_amount": "30.00",
+      "payment_method": "CASH",
+      "status": "COMPLETED"
+    }
+  ],
+  "meta": {
+    "current_page": 1,
+    "per_page": 15,
+    "total": 1,
+    "last_page": 1
+  }
+}
+```
+
+`GET /api/sales/{id}` returns one completed sale with its saved item details. Example response:
+
+```json
+{
+  "data": {
+    "id": 42,
+    "sale_number": "SALE-20261209-AB12CD34",
+    "date": "2026-12-09T10:30:00.000000Z",
+    "total_amount": "30.00",
+    "payment_method": "CASH",
+    "status": "COMPLETED",
+    "items": [
+      {
+        "product_id": 7,
+        "product_name": "Laptop",
+        "quantity": 2,
+        "unit_price": "15.00",
+        "subtotal": "30.00"
+      }
+    ]
+  }
+}
+```
+
+Item unit prices and subtotals are read from the sale records, so later product price edits do not change historical amounts. Product soft deletion does not remove historical sale details. A soft-deleted product's last known name is returned; if its record is unavailable, the name is `Deleted product`. Unauthenticated requests return `401`, and an unknown or non-completed sale ID returns `404`.
 
 ## Backend Structure
 

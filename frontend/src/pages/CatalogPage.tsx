@@ -42,6 +42,7 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
   const [success, setSuccess] = useState('')
   const [editing, setEditing] = useState<Product | undefined>()
   const [savingProduct, setSavingProduct] = useState(false)
+  const [deletingProductId, setDeletingProductId] = useState<number | null>(null)
 
   // Load categories independently so search retries do not reset the create form.
   useEffect(() => {
@@ -129,6 +130,23 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
     }
   }
 
+  async function deleteProduct(product: Product) {
+    if (deletingProductId !== null || !window.confirm(`Delete ${product.name} (${product.sku})? It will be removed from active use while sales and stock history are retained.`)) return
+    setDeletingProductId(product.id)
+    setSuccess('')
+    try {
+      await api.delete(product.id)
+      if (editing?.id === product.id) setEditing(undefined)
+      refreshProducts()
+      setSuccess(`${product.name} was removed from the active catalog.`)
+    } catch (error) {
+      if (error instanceof CatalogApiError && error.status === 401) expire?.()
+      setSuccess(error instanceof Error ? `Could not delete ${product.name}: ${error.message}` : `Could not delete ${product.name}.`)
+    } finally {
+      setDeletingProductId(null)
+    }
+  }
+
   // Match the request instance so a result cannot render for a newer request,
   // including when the user clears and then types the same term again.
   const result = listResult?.request === listRequest ? listResult : null
@@ -209,12 +227,18 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
                         <button
                           type="button"
                           aria-label={`Edit ${product.name} (${product.sku})`}
-                          disabled={savingProduct || editing?.id === product.id || categoryState.status !== 'ready'}
+                          disabled={savingProduct || deletingProductId !== null || editing?.id === product.id || categoryState.status !== 'ready'}
                           onClick={() => {
                             setSuccess('')
                             setEditing(product)
                           }}
                         >Edit</button>
+                        {' '}
+                        <button type="button" aria-label={`Delete ${product.name} (${product.sku})`}
+                          disabled={savingProduct || deletingProductId !== null}
+                          onClick={() => { void deleteProduct(product) }}>
+                          {deletingProductId === product.id ? 'Deleting…' : 'Delete'}
+                        </button>
                       </td>
                     </tr>
                   ))}

@@ -101,7 +101,7 @@ const seededSales: CompletedSale[] = [
   },
 ]
 
-/** Temporary local data. Replace this binding with httpSalesHistoryApi when SCRUM-34 is deployed. */
+/** Mock completed sales remain available for screen tests and offline UI states. */
 export const mockSalesHistoryApi: SalesHistoryApi = {
   async list(page, signal) {
     if (signal?.aborted) throw new DOMException('Request aborted', 'AbortError')
@@ -140,13 +140,26 @@ function isCompletedSale(value: unknown): value is CompletedSale {
     && isSale(value)
 }
 
+/** Adapt the backend's `date` field to the UI's `transaction_date` name. */
+function withTransactionDate(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return value
+  const sale = value as Record<string, unknown>
+  return {
+    ...sale,
+    transaction_date: sale.transaction_date ?? sale.date,
+  }
+}
+
 /** HTTP adapter for the SCRUM-34 GET endpoints; supports Laravel's usual data envelope. */
 export const httpSalesHistoryApi: SalesHistoryApi = {
   async list(page, signal) {
     try {
       const response = await api.get<SaleHistoryPage & { message?: string }>('/api/sales', { params: { page }, signal })
       if (!isSaleHistoryPage(response.data)) throw new SalesHistoryApiError('request', 'The sales history response was invalid.')
-      return { data: response.data.data, meta: response.data.meta }
+      return {
+        data: response.data.data.map((sale) => withTransactionDate(sale) as CompletedSale),
+        meta: response.data.meta,
+      }
     } catch (error) {
       throw normalizeSalesHistoryError(error)
     }
@@ -156,8 +169,9 @@ export const httpSalesHistoryApi: SalesHistoryApi = {
       const response = await api.get<{ data?: CompletedSale } | CompletedSale>(`/api/sales/${id}`, { signal })
       const sale = typeof response.data === 'object' && response.data !== null && 'data' in response.data
         ? response.data.data : response.data
-      if (!isCompletedSale(sale)) throw new SalesHistoryApiError('request', 'The sale details response was invalid.')
-      return sale
+      const normalizedSale = withTransactionDate(sale)
+      if (!isCompletedSale(normalizedSale)) throw new SalesHistoryApiError('request', 'The sale details response was invalid.')
+      return normalizedSale
     } catch (error) {
       throw normalizeSalesHistoryError(error)
     }
@@ -174,7 +188,7 @@ function normalizeSalesHistoryError(error: unknown): SalesHistoryApiError {
   return new SalesHistoryApiError('request', failure.message)
 }
 
-// Keep the mock available for tests and local fallback scenarios.
+// The real endpoint is used by the app; the mock stays injectable for tests.
 export const salesHistoryApi: SalesHistoryApi = httpSalesHistoryApi
 
 interface SaleResponse {

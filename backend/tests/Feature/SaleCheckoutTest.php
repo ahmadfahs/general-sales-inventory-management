@@ -464,4 +464,74 @@ class SaleCheckoutTest extends TestCase
             ->assertJsonPath('data.items.0.product_id', $product->id)
             ->assertJsonPath('data.items.0.product_name', $product->name);
     }
+
+    public function test_scrum31_forced_checkout_failure_rolls_back_sale_items_stock_and_movements(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'selling_price' => 10,
+            'quantity' => 5,
+        ]);
+
+        \App\Models\StockMovement::creating(function () {
+            throw new \RuntimeException('Simulated stock movement failure.');
+        });
+
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->actingAs($user, 'sanctum')
+                ->withHeader('Idempotency-Key', (string) Str::uuid())
+                ->postJson('/api/sales', [
+                    'items' => [['product_id' => $product->id, 'quantity' => 2]],
+                    'payment_method' => 'CASH',
+                ]);
+            $this->fail('Expected the stock movement creation to fail.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Simulated stock movement failure.', $exception->getMessage());
+        } finally {
+            \App\Models\StockMovement::getEventDispatcher()->forget(
+                'eloquent.creating: App\\Models\\StockMovement'
+            );
+        }
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('sale_items', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'quantity' => 5,
+        ]);
+    }
+
+    public function test_checkout_rejects_a_product_soft_deleted_after_it_was_added_to_cart(): void
+    {
+        $user = User::factory()->create();
+        $category = Category::factory()->create();
+        $product = Product::factory()->create([
+            'category_id' => $category->id,
+            'selling_price' => 10,
+            'quantity' => 10,
+        ]);
+
+        $product->delete();
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/sales', [
+                'items' => [['product_id' => $product->id, 'quantity' => 2]],
+                'payment_method' => 'CASH',
+            ])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('sale_items', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'quantity' => 10,
+        ]);
+        $this->assertSoftDeleted('products', ['id' => $product->id]);
+    }
 }

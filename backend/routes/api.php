@@ -8,9 +8,9 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StockInController;
+use App\Http\Controllers\StockOutController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\SaleController;
-
 
 Route::get('/health', function () {
     return response()->json([
@@ -32,36 +32,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy']);
 
-    // Owner authorization and input validation are enforced by StoreEmployeeRequest.
-    Route::post('/users', [UserController::class, 'store']);
-
-    Route::get('/categories', [CategoryController::class, 'index'])
-        ->name('categories.index');
-
-    Route::post('/categories', [CategoryController::class, 'store'])
-        ->name('categories.store');
-
-    Route::put('/categories/{category}', [CategoryController::class, 'update'])
-        ->name('categories.update');
-
-    Route::get('/products', [ProductController::class, 'index'])
-        ->name('products.index');
-
-    Route::post('/products', [ProductController::class, 'store'])
-        ->name('products.store');
-
-    Route::put('/products/{product}', [ProductController::class, 'update'])
-        ->name('products.update');
-
-   
-    // Stock In management
-    Route::get('/inventory/movements', [StockMovementController::class, 'index'])
-        ->name('inventory.movements.index');
-
-    Route::post('/stock-in', [StockInController::class, 'store'])
-    ->name('stock-in.store');
-
-    // Sale management
+    // Sales
     Route::get('/sales', [SaleController::class, 'index'])
         ->name('sales.index');
 
@@ -71,4 +42,53 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/sales', [SaleController::class, 'store'])
         ->name('sales.store');
+
+    // Users
+    Route::post('/users', [UserController::class, 'store']);
+
+    // Categories
+    Route::get('/categories', [CategoryController::class, 'index'])
+        ->name('categories.index');
+
+    Route::post('/categories', [CategoryController::class, 'store'])
+        ->name('categories.store');
+
+    Route::put('/categories/{category}', [CategoryController::class, 'update'])
+        ->name('categories.update');
+
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])
+        ->name('categories.destroy');
+
+    // Products
+    Route::get('/products', [ProductController::class, 'index'])
+        ->name('products.index');
+
+    Route::post('/products', [ProductController::class, 'store'])
+        ->name('products.store');
+
+    Route::put('/products/{product}', [ProductController::class, 'update'])
+        ->name('products.update');
+
+    Route::delete('/products/{product}', [ProductController::class, 'destroy'])
+        ->name('products.destroy');
+
+    // Product options for the inventory history filters (legacy path used by SCRUM-30).
+    Route::get('/inventory/movement-products', [StockMovementController::class, 'products']);
+
+    // Inventory movement history
+    Route::get('/inventory/movements', [StockMovementController::class, 'index'])
+        ->name('inventory.movements.index');
+
+    // Products available for the movement-history filter
+    Route::get('/inventory/movements/products', [StockMovementController::class, 'products'])
+        ->name('inventory.movements.products');
+
+    // Stock In
+    Route::post('/stock-in', [StockInController::class, 'store'])
+        ->name('stock-in.store');
+
+    // Stock Out
+    Route::post('/stock-out', [StockOutController::class, 'store'])
+        ->name('stock-out.store');
+
 });

@@ -69,6 +69,33 @@ test('category create and rename and product create prepare CSRF before each wri
   assert.ok(calls.every(({ withCredentials, withXSRFToken }) => withCredentials && withXSRFToken))
 })
 
+test('product and category deletion prepare CSRF and use their DELETE endpoints', async () => {
+  const calls = []
+  await withAdapter(async (config) => {
+    calls.push(config)
+    if (config.url === '/sanctum/csrf-cookie') return response(config, {}, 204)
+    return response(config, { data: null })
+  }, async () => {
+    await productsApi.delete(product.id)
+    await categoriesApi.delete(category.id)
+  })
+  assert.deepEqual(calls.map(({ method, url }) => [method, url]), [
+    ['get', '/sanctum/csrf-cookie'], ['delete', '/api/products/8'],
+    ['get', '/sanctum/csrf-cookie'], ['delete', '/api/categories/7'],
+  ])
+  assert.ok(calls.every(({ withCredentials, withXSRFToken }) => withCredentials && withXSRFToken))
+})
+
+test('category deletion preserves the backend explanation for a 409 conflict', async () => {
+  const message = 'This category still has products assigned. Reassign the products before deleting the category.'
+  await withAdapter(async (config) => {
+    if (config.url === '/sanctum/csrf-cookie') return response(config, {}, 204)
+    throw httpError(config, 409, { message })
+  }, async () => {
+    await assert.rejects(categoriesApi.delete(category.id), { status: 409, message })
+  })
+})
+
 test('product updates use the authenticated PUT endpoint and distinguish an omitted barcode from null', async () => {
   const calls = []
   const { barcode, ...editable } = input
