@@ -7,7 +7,7 @@ import type { User } from '../../api/types'
 import Button from '../../components/ui/Button'
 import PasswordField from '../../components/ui/PasswordField'
 import TextField from '../../components/ui/TextField'
-import StoreIllustration from './StoreIllustration'
+import AuthPageLayout from './AuthPageLayout'
 import { mapServerErrors, validateSetupForm } from './validateSetupOwner'
 import type { SetupFormErrors, SetupFormValues } from './validateSetupOwner'
 
@@ -103,46 +103,18 @@ export default function SetupOwnerPage({ onSuccess }: SetupOwnerPageProps) {
   }
 
   return (
-    // Light-blue page background, card centered on screen.
-    <main className="flex min-h-screen items-center justify-center bg-linear-to-b from-blue-50 via-page to-blue-50/50 px-4 py-8">
-      <div className="grid w-full max-w-5xl gap-6 rounded-3xl bg-white p-4 shadow-xl shadow-blue-900/5 sm:p-6 lg:grid-cols-5">
-        {/* LEFT: welcome panel */}
-        <section className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl bg-blue-50 px-6 py-8 text-center lg:col-span-2 lg:py-12">
-          <StoreIllustration className="relative z-10 w-40 sm:w-56" />
-          <h2 className="relative z-10 mt-6 text-xl font-bold text-ink">Welcome to Store Management</h2>
-          <p className="relative z-10 mt-2 max-w-xs text-sm text-ink/70">
-            Create your store owner account to start managing your business.
-          </p>
-          {/* Subtle decorative waves at the bottom */}
-          <svg
-            viewBox="0 0 400 100"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-24 w-full"
-          >
-            <path d="M0 55 C70 15 130 90 210 50 S330 25 400 55 V100 H0Z" fill="#BFDBFE" opacity="0.5" />
-            <path d="M0 75 C80 45 150 100 230 70 S340 55 400 78 V100 H0Z" fill="#93C5FD" opacity="0.35" />
-          </svg>
-        </section>
-
-        {/* RIGHT: the form, or a notice if setup is already done */}
-        <section className="flex flex-col justify-center p-1 sm:p-4 lg:col-span-3 lg:p-8">
+    <AuthPageLayout
+      icon={UserPlus}
+      title="Create Store Owner Account"
+      description="Fill in the information below to create the first store owner account."
+      wide
+    >
           {alreadySetup ? (
             <AlreadySetupNotice />
           ) : (
             <>
-              <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-blue-100 text-primary sm:h-20 sm:w-20">
-                  <UserPlus aria-hidden="true" className="h-8 w-8 sm:h-10 sm:w-10" />
-                </div>
-                <h1 className="text-2xl font-bold text-ink sm:text-3xl">Create Store Owner Account</h1>
-              </div>
-              <p className="mt-4 border-b border-line pb-4 text-sm text-ink/80">
-                Fill in the information below to create the first store owner account.
-              </p>
-
               {/* noValidate: we show our own messages instead of the browser's popups. */}
-              <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
+              <form onSubmit={handleSubmit} noValidate className="space-y-5">
                 {formError && (
                   <div
                     role="alert"
@@ -207,9 +179,7 @@ export default function SetupOwnerPage({ onSuccess }: SetupOwnerPageProps) {
               </form>
             </>
           )}
-        </section>
-      </div>
-    </main>
+    </AuthPageLayout>
   )
 }
 
