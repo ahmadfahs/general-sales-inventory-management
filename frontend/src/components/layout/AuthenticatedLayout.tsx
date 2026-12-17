@@ -49,7 +49,13 @@ function initials(name: string) {
 /** Check the server session before rendering a child route and keep navigation shared across it. */
 export default function AuthenticatedLayout() {
   const location = useLocation()
-  const [inventoryOpen, setInventoryOpen] = useState(() => location.pathname.startsWith('/inventory/'))
+  const [inventoryMenu, setInventoryMenu] = useState(() => ({
+    pathname: location.pathname,
+    open: location.pathname.startsWith('/inventory/'),
+  }))
+  const inventoryOpen = inventoryMenu.pathname === location.pathname
+    ? inventoryMenu.open
+    : location.pathname.startsWith('/inventory/')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -70,10 +76,6 @@ export default function AuthenticatedLayout() {
     })
     return () => { active = false }
   }, [attempt])
-
-  useEffect(() => {
-    setInventoryOpen(location.pathname.startsWith('/inventory/'))
-  }, [location.pathname])
 
   async function signOut() {
     if (signingOut) return
@@ -182,7 +184,7 @@ export default function AuthenticatedLayout() {
                   </NavLink>
                   <button type="button" aria-label={inventoryOpen ? 'Collapse Inventory menu' : 'Expand Inventory menu'}
                     aria-expanded={inventoryOpen} aria-controls="inventory-navigation"
-                    onClick={() => setInventoryOpen((open) => !open)}
+                    onClick={() => setInventoryMenu({ pathname: location.pathname, open: !inventoryOpen })}
                     className="rounded-lg p-2 text-muted hover:bg-page hover:text-ink">
                     <ChevronDown aria-hidden="true" className={'h-4 w-4 transition-transform ' + (inventoryOpen ? 'rotate-180' : '')} />
                   </button>
