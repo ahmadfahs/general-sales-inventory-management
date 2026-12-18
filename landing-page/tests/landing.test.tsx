@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it } from 'vitest'
 import App from '../src/App'
 import SiteHeader from '../src/components/SiteHeader'
-import { previewMovements, previewProducts, previewSale, saleTotalCents } from '../src/previewData'
 
 afterEach(cleanup)
 
@@ -20,11 +19,28 @@ describe('public landing page', () => {
     }
   })
 
-  it('labels the combined Dashboard as planned and shows a current catalog preview', () => {
+  it('places a descriptive caption under each of the three preview images', () => {
+    render(<App />)
+    const gallery = screen.getByRole('region', { name: 'A closer look at your store.' })
+    const figures = within(gallery).getAllByRole('figure')
+    const titles = ['Point of sale (POS)', 'Inventory management', 'DashboardUnfinished']
+    expect(figures).toHaveLength(titles.length)
+    figures.forEach((figure, index) => {
+      const image = within(figure).getByRole('img', { name: /.+/ })
+      const caption = figure.querySelector('figcaption')
+      expect(image.tagName).toBe('IMG')
+      expect(image.closest('button')?.getAttribute('aria-haspopup')).toBe('dialog')
+      expect(image.compareDocumentPosition(caption!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(caption?.querySelector('h3')?.textContent).toBe(titles[index])
+      expect(caption?.querySelector('p')?.textContent?.trim()).toBeTruthy()
+    })
+  })
+
+  it('labels the combined Dashboard as unfinished and shows a current catalog preview', () => {
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: /Dashboard and business summaries Planned/i })).toBeTruthy()
-    expect(screen.getByRole('table', { name: /sample product catalog/i })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /Dashboard and business summaries Unfinished/i })).toBeTruthy()
+    expect(screen.getByRole('img', { name: /products screen/i })).toBeTruthy()
     expect(screen.getByText(/Fictional store data/)).toBeTruthy()
   })
 })
@@ -70,32 +86,20 @@ describe('mobile navigation disclosure', () => {
   })
 })
 
-describe('fictional preview data', () => {
-  it('shows the sum of the checkout lines as the transaction total', () => {
-    render(<App />)
 
-    expect(saleTotalCents).toBe(11400)
-    expect(screen.getByText('$114.00')).toBeTruthy()
-    expect(screen.getByText('· 4 items')).toBeTruthy()
+describe('store screenshots', () => {
+  it('uses a different local image for each screen', () => {
+    const { container } = render(<App />)
+    const images = [...container.querySelectorAll<HTMLImageElement>('.capture img')]
+    expect(images).toHaveLength(4)
+    expect(new Set(images.map(image => image.src)).size).toBe(4)
+    for (const image of images) expect(image.getAttribute('src')).toMatch(/\.png$/)
   })
 
-  it('uses the sale quantities in inventory and preserves non-negative stock', () => {
-    const saleMovements = previewMovements.filter(({ label }) => label === 'Sale')
-
-    expect(saleMovements).toHaveLength(previewSale.lines.length)
-    for (const { product, quantity } of previewSale.lines) {
-      const movement = saleMovements.find((item) => item.product.sku === product.sku)
-      expect(movement).toMatchObject({ change: -quantity, time: previewSale.time })
-    }
-    for (const product of previewProducts) {
-      const movements = previewMovements.filter((item) => item.product.sku === product.sku)
-      let nextQuantity = product.stock
-      for (const { before, after, change } of movements) {
-        expect(after).toBe(nextQuantity)
-        expect(before + change).toBe(after)
-        expect(before).toBeGreaterThanOrEqual(0)
-        nextQuantity = before
-      }
-    }
+  it('identifies the original Dashboard placeholder in the screenshot and viewer', () => {
+    render(<App />)
+    const button = screen.getByRole('button', { name: /enlarge Dashboard .*unfinished/i })
+    expect(within(button).getByRole('img').getAttribute('alt')).toMatch(/temporary placeholder/i)
+    expect(button.nextElementSibling?.getAttribute('aria-label')).toBe('Dashboard (unfinished)')
   })
 })

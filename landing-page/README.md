@@ -1,6 +1,6 @@
 # Store Management landing page
 
-SCRUM-55 introduces the General Sales & Inventory Management System and shows the current catalog, inventory, and sales workflows. The combined Dashboard is labeled as planned. The site runs independently from the authenticated application and uses fictional data for its previews.
+SCRUM-55 introduces the General Sales & Inventory Management System and shows the current catalog, inventory, and sales workflows. The combined Dashboard is marked unfinished. The site runs independently from the authenticated application and uses fictional data for its previews.
 
 ## Run locally
 
@@ -31,7 +31,8 @@ The browser check uses installed Google Chrome by default. Set `BROWSER_EXECUTAB
 ## Update content and assets
 
 - Edit `src/content.ts` for navigation labels, capabilities, and workflow steps.
-- Edit `src/previewData.ts` for sample products, checkout lines, and stock movements. Keep all records fictional. Checkout totals and corresponding inventory movements derive from the same sale.
+- The screenshots in `src/screens/` show the original React frontend from commit `cc76557` with fictional data. They were captured at 1360 px wide on `/products`, `/pos`, `/inventory/stock-in` and `/dashboard`. The Dashboard is the current placeholder. Replace that capture and its unfinished labels when the feature ships.
+- Use only fictional data when refreshing the screenshots. Update the matching alt text, dimensions and captions in `src/components/ProductPreviews.tsx`.
 - Edit `src/App.tsx` for section headings and overview copy, and `src/index.css` for layout, design tokens, and reduced-motion behavior.
 - Edit `index.html` for search and sharing metadata. The favicon and share image live in `public/`. When you replace the share image, keep it at 1200 × 630 or update its metadata and browser assertions.
 - Check the GitHub application branch and Jira before presenting a planned feature as available.

@@ -67,15 +67,12 @@ async function verifyViewport(browser, url, width) {
     const geometry = await page.evaluate(() => ({
       viewport: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
-      previewWidth: document.querySelector('.mock-table-frame').clientWidth,
-      tableWidth: document.querySelector('.mock-table').getBoundingClientRect().width,
       scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
       heroAnimation: getComputedStyle(document.querySelector('.hero-copy')).animationName,
       font: document.fonts.check('16px "Inter Variable"'),
       links: [...document.querySelectorAll('a[href]')].map((anchor) => anchor.getAttribute('href')),
     }))
     assert.equal(geometry.documentWidth, geometry.viewport, `Horizontal overflow at ${width}px`)
-    assert.ok(geometry.tableWidth <= geometry.previewWidth + 1, `Clipped catalog table at ${width}px`)
     assert.equal(geometry.scrollBehavior, 'auto')
     assert.equal(geometry.heroAnimation, 'none')
     assert.ok(geometry.font)
@@ -119,6 +116,33 @@ async function verifyViewport(browser, url, width) {
       const header = await page.locator('.site-header').boundingBox()
       assert.ok(target.y >= header.height - 1, `Header covers #${id} at ${width}px`)
     }
+    // Every thumbnail opens the same unaltered image, including the unfinished Dashboard.
+    const captures = page.locator('button.capture')
+    assert.equal(await captures.count(), 4)
+    for (const button of await captures.all()) {
+      await button.scrollIntoViewIfNeeded()
+      const image = button.locator('img')
+      await image.evaluate(img => img.decode())
+      const fits = await image.evaluate(img => {
+        const rect = img.getBoundingClientRect()
+        const caption = img.closest('figure').querySelector('figcaption').getBoundingClientRect()
+        return img.naturalWidth === 1360 && rect.height > 0 && caption.top >= rect.bottom - 1 &&
+          Math.abs(rect.height - rect.width * img.naturalHeight / img.naturalWidth) < 1
+      })
+      assert.ok(fits, `Screenshot distorted or caption overlaps at ${width}px`)
+      await button.focus()
+      await page.keyboard.press('Enter')
+      const dialog = page.getByRole('dialog')
+      await dialog.waitFor()
+      assert.equal(await dialog.locator('img').getAttribute('src'), await image.getAttribute('src'))
+      await dialog.getByRole('button', { name: 'Zoom in' }).click()
+      assert.ok(await dialog.locator('.screen-scroll').evaluate(el => el.scrollWidth > el.clientWidth))
+      await dialog.getByRole('button', { name: 'Fit screenshot' }).click()
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      assert.ok(await button.evaluate(el => document.activeElement === el))
+    }
+
     await page.getByRole('link', { name: 'Back to top' }).click()
     assert.equal(new URL(page.url()).hash, '#top')
     assert.equal(await page.evaluate(() => window.scrollY), 0)
