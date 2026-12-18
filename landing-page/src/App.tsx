@@ -4,7 +4,7 @@ import {
   PackageCheck, ShoppingCart, Store,
 } from 'lucide-react'
 import Brand from './components/Brand'
-import { CatalogPreview, CheckoutPreview, MovementPreview } from './components/ProductPreviews'
+import { CatalogPreview, FeatureGallery } from './components/ProductPreviews'
 import SiteHeader from './components/SiteHeader'
 import { featureGroups, navigation, workflow } from './content'
 
@@ -81,7 +81,7 @@ export default function App() {
             })}
             <div className="planned-row">
               <span className="planned-icon"><ChartNoAxesCombined size={20} aria-hidden="true" /></span>
-              <div><h3>Dashboard and business summaries <span>Planned</span></h3><p>A combined view of sales and inventory activity is planned for a future release.</p></div>
+              <div><h3>Dashboard and business summaries <span>Unfinished</span></h3><p>Sales and inventory summaries are in development.</p></div>
             </div>
           </div>
         </section>
@@ -110,10 +110,10 @@ export default function App() {
         <section className="previews wrap section-spacing" id="preview" tabIndex={-1} aria-labelledby="preview-title" data-reveal>
           <div className="section-intro">
             <p className="eyebrow">Product preview</p>
-            <h2 id="preview-title">See a sale and the stock it moves.</h2>
-            <p>These static previews follow a fictional store sale from checkout to inventory history.</p>
+            <h2 id="preview-title">A closer look at your store.</h2>
+            <p>Select a screenshot to see the full screen and zoom in for details.</p>
           </div>
-          <div className="preview-grid"><CheckoutPreview /><MovementPreview /></div>
+          <FeatureGallery />
         </section>
       </main>
       <footer className="site-footer">
