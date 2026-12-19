@@ -1,17 +1,19 @@
-# Landing page deployment log
+# Landing page deployment
 
-Target: Render Static Site for the informational landing page in `landing-page/` only.
+This deployment publishes the informational landing page from `landing-page/` as a Render Static Site. It does not deploy the authenticated store application or backend.
 
-## Steps
+## Steps completed
 
-1. **Source ready** — Adam confirmed that the repository changes are committed and pushed to the branch intended for deployment.
-2. **Branch review** — `main` is 3 commits behind its own remote tracking branch and differs from `developing`; `developing` is 106 commits ahead. A read-only merge preview shows conflicts in shared application files after authentication work was merged and reverted on `main`. No branches were changed.
-3. **Release approach proposed** — Since this deployment is only the informational landing page, prepare a focused change containing `landing-page/` on a branch based on `main`, then merge that change into `main`. This avoids including unrelated application/backend work. Pending Adam's choice and manual execution.
-4. **Local branch preparation** — Adam fetched from `origin` and switched to local `main`. Git reports local `main` is 14 commits behind `origin/main` and can be fast-forwarded. Updating is pending.
-5. **Main synchronized** — Adam ran `git pull --ff-only origin main`; local `main` fast-forwarded from `6ef009b` to `e8555e7`.
-6. **Release branch created** — Adam confirmed creation of `release/landing-page` from the synchronized `main` branch.
-7. **Landing page copied** — The tracked `landing-page/` contents from `origin/developing` are present on the release branch. `git status --short` reports `?? landing-page/`, which is expected because the directory is new relative to `main`. Review and staging are pending.
-
-## Render settings
-
-Pending. Record the selected repository, branch, service settings, deployment URL, and verification results here as each step is completed.
+1. **Run the page locally** — Use Node.js `v24.21.0`, run `npm run dev` from `landing-page/`, and open the local URL to confirm the page loads.
+2. **Install dependencies and build** — From `landing-page/`, run `npm ci`, then `npm run build`. Both completed successfully; npm reported 0 vulnerabilities.
+3. **Create a Render Static Site** — Connect the public repository `ahmadfahs/general-sales-inventory-management` and select branch `main`.
+4. **Configure the build** — Set:
+   - Name: `Sales-Management-System`
+   - Root Directory: `landing-page/`
+   - Build Command: `npm ci && npm run build`
+   - Publish Directory: `dist` (relative to the root directory)
+5. **Leave environment variables empty** — The landing page needs no backend configuration, credentials, or secrets.
+6. **Deploy and check public resources** — Click **Deploy Static Site**. Render reported the site as live at <https://sales-management-system-8hnz.onrender.com/>. The public page returned HTTP 200; its production JavaScript, CSS, favicon, and social share image each returned HTTP 200.
+7. **Confirm static-only scope** — The landing page source uses fragment navigation and local screenshots; source inspection found no API calls, login routes, forms, or demo links.
+8. **Check responsive layout** — Confirmed that the live page was checked at desktop and mobile sizes.
+9. **Update sharing metadata and redeploy** — Set absolute canonical, `og:url`, and `og:image` values for the public site. Because the service uses Render's Public Git Repository connection, deploy updates manually from **Deploys → Manual Deploy → Deploy latest commit**. The updated page returned HTTP 200 with the expected metadata, and the absolute share image URL returned HTTP 200 (`image/png`).
