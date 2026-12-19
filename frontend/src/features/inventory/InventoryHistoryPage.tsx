@@ -6,6 +6,7 @@ import { listStockMovementProducts, listStockMovements } from '../../api/stockMo
 import type { StockMovementFilters, StockMovementsPage, StockMovementProduct } from '../../api/stockMovements'
 import { toApiError } from '../../api/client'
 import Button from '../../components/ui/Button'
+import SelectMenu from '../../components/ui/SelectMenu'
 
 interface PageRequest { page: number; filters: StockMovementFilters }
 interface FilterForm { product_id: string; type: string; from_date: string; to_date: string }
@@ -92,21 +93,14 @@ export default function InventoryHistoryPage() {
 
         <section aria-label="Inventory movements" className="rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-6">
           <form onSubmit={applyFilters} className="mb-6 grid gap-4 rounded-xl bg-page p-4 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-sm font-medium text-ink">Product
-              <select value={filterForm.product_id} onChange={(event) => setFilterForm({ ...filterForm, product_id: event.target.value })}
-                className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2">
-                <option value="">All products</option>
-                {products.map((product) => <option key={product.id} value={product.id}>{product.name} ({product.sku})</option>)}
-              </select>
-            </label>
-            <label className="text-sm font-medium text-ink">Movement type
-              <select value={filterForm.type} onChange={(event) => setFilterForm({ ...filterForm, type: event.target.value })}
-                className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2">
-                <option value="">All types</option>
-                <option value="stock_in">Stock In</option><option value="stock_out">Stock Out</option>
-                <option value="sale">Sale</option><option value="adjustment">Adjustment</option><option value="return">Return</option>
-              </select>
-            </label>
+          <div className="text-sm font-medium text-ink"><span>Product</span><SelectMenu label="Filter by product" value={filterForm.product_id} onChange={(product_id) => setFilterForm({ ...filterForm, product_id })} searchable className="mt-1" options={[
+            { value: '', label: 'All products' },
+            ...products.map((product) => ({ value: String(product.id), label: product.name, description: product.sku })),
+          ]} /></div>
+          <div className="text-sm font-medium text-ink"><span>Movement type</span><SelectMenu label="Filter by movement type" value={filterForm.type} onChange={(type) => setFilterForm({ ...filterForm, type })} className="mt-1" options={[
+            { value: '', label: 'All types' }, { value: 'stock_in', label: 'Stock In' }, { value: 'stock_out', label: 'Stock Out' },
+            { value: 'sale', label: 'Sale' }, { value: 'adjustment', label: 'Adjustment' }, { value: 'return', label: 'Return' },
+          ]} /></div>
             <label className="text-sm font-medium text-ink">From date
               <input type="date" value={filterForm.from_date} max={filterForm.to_date || undefined}
                 onChange={(event) => setFilterForm({ ...filterForm, from_date: event.target.value })}

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { AlertTriangle, Check, ChevronDown, Image, LoaderCircle, Package, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Check, Image, LoaderCircle, Package, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import ProductForm from '../components/ProductForm'
+import SelectMenu from '../components/ui/SelectMenu'
 import type { AuthenticatedOutlet } from '../components/layout/AuthenticatedLayout'
 import { categoriesApi } from '../services/categories'
 import type { CategoriesApi, Category } from '../services/categories'
@@ -208,12 +209,13 @@ export default function CatalogPage({ api = productsApi, categoryApi = categorie
           <input type="search" placeholder="Search products…" value={search} maxLength={255} onChange={(event) => changeSearch(event.target.value)} />
           {search && <button type="button" aria-label="Clear search" onClick={() => changeSearch('')}><X aria-hidden="true" /></button>}
         </label>
-        <label className="catalog-select"><span className="sr-only">Filter by category</span><select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
-          <option value="all">All Categories</option>{categoryState.status === 'ready' && categoryState.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-        </select><ChevronDown aria-hidden="true" /></label>
-        <label className="catalog-select"><span className="sr-only">Filter by stock status</span><select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)}>
-          <option value="all">All Status</option><option value="active">In Stock</option><option value="low">Low Stock</option><option value="out">Out of Stock</option>
-        </select><ChevronDown aria-hidden="true" /></label>
+        <SelectMenu label="Filter by category" value={categoryFilter} onChange={setCategoryFilter} className="catalog-select" triggerClassName="catalog-filter-trigger" searchable options={[
+          { value: 'all', label: 'All Categories' },
+          ...(categoryState.status === 'ready' ? categoryState.categories.map((category) => ({ value: String(category.id), label: category.name })) : []),
+        ]} />
+        <SelectMenu label="Filter by stock status" value={stockFilter} onChange={setStockFilter} className="catalog-select" triggerClassName="catalog-filter-trigger" options={[
+          { value: 'all', label: 'All Status' }, { value: 'active', label: 'In Stock' }, { value: 'low', label: 'Low Stock' }, { value: 'out', label: 'Out of Stock' },
+        ]} />
       </div>
       {!result && <div className="catalog-loading" role="status"><LoaderCircle aria-hidden="true" />Loading products…</div>}
       {result?.status === 'error' && (
