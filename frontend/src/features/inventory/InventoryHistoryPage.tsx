@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import {
   Boxes,
   CalendarDays,
-  Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -13,15 +11,14 @@ import {
   PackageMinus,
   PackagePlus,
   RefreshCw,
-  Search,
   SlidersHorizontal,
   TriangleAlert,
-  X,
 } from 'lucide-react'
 import { listStockMovementProducts, listStockMovements } from '../../api/stockMovements'
 import type { StockMovementFilters, StockMovementsPage, StockMovementProduct } from '../../api/stockMovements'
 import { toApiError } from '../../api/client'
 import Button from '../../components/ui/Button'
+import SelectMenu from '../../components/ui/SelectMenu'
 
 interface PageRequest { page: number; filters: StockMovementFilters }
 interface FilterForm { product_id: string; type: string; from_date: string; to_date: string }
@@ -61,67 +58,6 @@ function movementQuantity(type: string, quantity: number): string {
   if (['stock_out', 'out', 'sale'].includes(normalizedType)) return `−${Math.abs(quantity)}`
   if (['stock_in', 'in', 'return'].includes(normalizedType)) return `+${Math.abs(quantity)}`
   return String(quantity)
-}
-
-interface ProductFilterSelectProps {
-  products: StockMovementProduct[]
-  value: string
-  onChange: (value: string) => void
-}
-
-function ProductFilterSelect({ products, value, onChange }: ProductFilterSelectProps) {
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const rootRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const selectedProduct = products.find((product) => String(product.id) === value)
-  const visibleProducts = products.filter((product) => `${product.name} ${product.sku}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
-
-  useEffect(() => {
-    if (!open) return
-    function closeOnOutsideClick(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpen(false)
-        triggerRef.current?.focus()
-      }
-    }
-    document.addEventListener('pointerdown', closeOnOutsideClick)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsideClick)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [open])
-
-  function chooseProduct(productId: string) {
-    onChange(productId)
-    setOpen(false)
-    setSearch('')
-    triggerRef.current?.focus()
-  }
-
-  return (
-    <div ref={rootRef} className="relative mt-2">
-      <button ref={triggerRef} type="button" aria-haspopup="listbox" aria-expanded={open} aria-controls="inventory-product-options" onClick={() => setOpen((current) => !current)} className="flex h-11 w-full items-center justify-between rounded-xl border border-line bg-white pl-3 pr-4 text-left text-sm font-normal text-ink transition hover:border-blue-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-        <span className="min-w-0 truncate">{selectedProduct ? `${selectedProduct.name} (${selectedProduct.sku})` : 'All products'}</span>
-        <ChevronDown aria-hidden="true" className={'ml-3 mr-0.5 h-4 w-4 shrink-0 text-muted transition-transform ' + (open ? 'rotate-180' : '')} />
-      </button>
-      {open && <div className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-xl shadow-slate-900/10">
-        <div className="border-b border-line p-2.5">
-          <div className="flex h-9 items-center gap-2 rounded-lg border border-line bg-slate-50 px-2.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"><Search className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" /><input autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search products..." aria-label="Search products" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted" />{search && <button type="button" onClick={() => setSearch('')} aria-label="Clear product search" className="rounded p-1 text-muted hover:bg-white hover:text-ink"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>}</div>
-        </div>
-        <div id="inventory-product-options" role="listbox" aria-label="Products" className="max-h-60 overflow-y-auto p-1.5">
-          <button type="button" role="option" aria-selected={!value} onClick={() => chooseProduct('')} className={'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm transition ' + (!value ? 'bg-blue-50 font-semibold text-primary' : 'text-ink hover:bg-slate-50')}><span>All products</span>{!value && <Check className="h-4 w-4" aria-hidden="true" />}</button>
-          {visibleProducts.map((product) => { const active = value === String(product.id); return <button key={product.id} type="button" role="option" aria-selected={active} onClick={() => chooseProduct(String(product.id))} className={'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left transition ' + (active ? 'bg-blue-50 text-primary' : 'text-ink hover:bg-slate-50')}><span className="min-w-0"><span className={'block truncate text-sm ' + (active ? 'font-semibold' : 'font-medium')}>{product.name}</span><span className="mt-0.5 block truncate text-xs text-muted">SKU {product.sku}</span></span>{active && <Check className="ml-3 h-4 w-4 shrink-0" aria-hidden="true" />}</button>})}
-          {visibleProducts.length === 0 && <p className="px-3 py-6 text-center text-sm text-muted">No products found.</p>}
-        </div>
-        <div className="border-t border-line bg-slate-50/70 px-3 py-2 text-xs text-muted">{visibleProducts.length} {visibleProducts.length === 1 ? 'product' : 'products'}</div>
-      </div>}
-    </div>
-  )
 }
 
 export default function InventoryHistoryPage() {
@@ -206,12 +142,14 @@ export default function InventoryHistoryPage() {
         </div>
 
         <form onSubmit={applyFilters} className="grid gap-4 border-b border-line bg-slate-50/70 p-5 sm:grid-cols-2 xl:grid-cols-4 sm:p-6">
-          <div className="text-sm font-semibold text-ink"><span>Product</span><ProductFilterSelect products={products} value={filterForm.product_id} onChange={(product_id) => setFilterForm({ ...filterForm, product_id })} /></div>
-          <label className="text-sm font-semibold text-ink">Movement type
-            <select value={filterForm.type} onChange={(event) => setFilterForm({ ...filterForm, type: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-line bg-white px-3 font-normal focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
-              <option value="">All types</option><option value="stock_in">Stock In</option><option value="stock_out">Stock Out</option><option value="sale">Sale</option><option value="adjustment">Adjustment</option><option value="return">Return</option>
-            </select>
-          </label>
+          <div className="text-sm font-semibold text-ink"><span>Product</span><SelectMenu label="Filter by product" value={filterForm.product_id} onChange={(product_id) => setFilterForm({ ...filterForm, product_id })} searchable className="mt-1" options={[
+            { value: '', label: 'All products' },
+            ...products.map((product) => ({ value: String(product.id), label: product.name, description: product.sku })),
+          ]} /></div>
+          <div className="text-sm font-semibold text-ink"><span>Movement type</span><SelectMenu label="Filter by movement type" value={filterForm.type} onChange={(type) => setFilterForm({ ...filterForm, type })} className="mt-1" options={[
+            { value: '', label: 'All types' }, { value: 'stock_in', label: 'Stock In' }, { value: 'stock_out', label: 'Stock Out' },
+            { value: 'sale', label: 'Sale' }, { value: 'adjustment', label: 'Adjustment' }, { value: 'return', label: 'Return' },
+          ]} /></div>
           <label className="text-sm font-semibold text-ink">From date
             <input type="date" value={filterForm.from_date} max={filterForm.to_date || undefined} onChange={(event) => setFilterForm({ ...filterForm, from_date: event.target.value })} className="mt-2 h-11 w-full rounded-xl border border-line bg-white px-3 font-normal focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" />
           </label>

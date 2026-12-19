@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Category } from '../services/categories'
+import SelectMenu from './ui/SelectMenu'
 import { CatalogApiError } from '../services/catalogRequest'
 import type { Product, ProductInput } from '../services/products'
 import { resolveProductCategory } from './productCategorySelection'
@@ -130,20 +131,22 @@ export default function ProductForm({ categories, product, onSave, onCancel }: P
         <div className="product-fields">
           <label>
             Category
-            <select
-              {...categoryProps}
-              value={categoryId}
-              aria-invalid={Boolean(categoryUnavailable) || categoryProps['aria-invalid']}
-              aria-describedby={categoryUnavailable ? `${id}-category-unavailable` : categoryProps['aria-describedby']}
-              onChange={(event) => {
-                setSelectedCategory(event.target.value ? Number(event.target.value) : '')
+            <SelectMenu
+              id={categoryProps.id}
+              name={categoryProps.name}
+              label="Category"
+              value={categoryId === '' ? '' : String(categoryId)}
+              placeholder="Select a category"
+              required
+              invalid={Boolean(categoryUnavailable) || categoryProps['aria-invalid']}
+              describedBy={categoryUnavailable ? `${id}-category-unavailable` : categoryProps['aria-describedby']}
+              searchable
+              options={categories.map((category) => ({ value: String(category.id), label: category.name }))}
+              onChange={(value) => {
+                setSelectedCategory(value ? Number(value) : '')
                 categoryProps.onChange()
               }}
-              required
-            >
-              <option value="" disabled>Select a category</option>
-              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-            </select>
+            />
             {categoryUnavailable ? (
               <span id={`${id}-category-unavailable`} className="product-error" role="status">
                 The selected category is unavailable. Choose an existing category before saving.
