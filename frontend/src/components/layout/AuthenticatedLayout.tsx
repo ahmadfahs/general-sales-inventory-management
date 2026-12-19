@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Boxes,
-  ChartNoAxesCombined,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDollarSign,
+  History,
   LayoutDashboard,
   LogOut,
   Package,
@@ -164,7 +164,7 @@ export default function AuthenticatedLayout() {
                 {[
                   { to: '/inventory/stock-in', label: 'Receive stock', icon: PackagePlus },
                   { to: '/inventory/stock-out', label: 'Remove stock', icon: PackageMinus },
-                  { to: '/inventory/movements', label: 'Inventory history', icon: Boxes },
+                  { to: '/inventory/movements', label: 'Inventory history', icon: History },
                 ].map(({ to, label, icon: Icon }) => (
                   <NavLink key={to} to={to} aria-label={label} title={label} className={({ isActive }) =>
                     'flex shrink-0 items-center justify-center rounded-lg px-3 py-2.5 md:px-0 md:py-3 ' +
@@ -179,7 +179,7 @@ export default function AuthenticatedLayout() {
                     'flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ' +
                     (inventoryActive ? 'bg-blue-50 text-primary' : 'text-ink/80 hover:bg-page hover:text-ink')
                   }>
-                    <ChartNoAxesCombined aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+                    <Boxes aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
                     <span>Inventory</span>
                   </NavLink>
                   <button type="button" aria-label={inventoryOpen ? 'Collapse Inventory menu' : 'Expand Inventory menu'}
@@ -198,7 +198,7 @@ export default function AuthenticatedLayout() {
                   }><PackageMinus aria-hidden="true" className="mr-2 inline h-4 w-4" />Remove stock</NavLink>
                   <NavLink to="/inventory/movements" className={({ isActive }) =>
                     'rounded-lg px-3 py-2 text-xs font-medium ' + (isActive ? 'text-primary' : 'text-muted hover:text-ink')
-                  }><Boxes aria-hidden="true" className="mr-2 inline h-4 w-4" />Inventory history</NavLink>
+                  }><History aria-hidden="true" className="mr-2 inline h-4 w-4" />Inventory history</NavLink>
                 </div>}
               </>
             )}
