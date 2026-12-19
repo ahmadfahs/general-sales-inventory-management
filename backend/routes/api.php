@@ -11,6 +11,8 @@ use App\Http\Controllers\StockInController;
 use App\Http\Controllers\StockOutController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ReportController;
 
 Route::get('/health', function () {
     return response()->json([
@@ -91,4 +93,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/stock-out', [StockOutController::class, 'store'])
         ->name('stock-out.store');
 
+    // Dashboard
+    Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
+    Route::get('/dashboard/recent-sales', [DashboardController::class, 'recentSales']);
+    Route::get('/dashboard/low-stock', [DashboardController::class, 'lowStock']);
+
+    Route::get('/dashboard/best-selling-products', [DashboardController::class, 'bestSellingProducts']);
+
+    // Reports
+    Route::get('/reports/sales', [ReportController::class, 'sales']);
+    Route::get('/reports/inventory', [ReportController::class, 'inventory']);
+    Route::get('/reports/low-stock', [ReportController::class, 'lowStock']);
+    // Reports: Best-selling products report
+    Route::get('/reports/best-selling-products', [ReportController::class, 'bestSellingProducts']);
 });
