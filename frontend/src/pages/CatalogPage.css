@@ -39,6 +39,10 @@
 .catalog-page input, .catalog-page select, .catalog-page button { font: inherit; }
 .catalog-page .product-fields input, .catalog-page .product-fields select { width: 100%; min-height: 2.55rem; border: 1px solid #dbe3ef; border-radius: .5rem; background: #fff; padding: .5rem .7rem; color: #0f172a; font-size: .85rem; }
 .catalog-page .product-form button:not(.catalog-icon-button) { min-height: 2.45rem; border: 0; border-radius: .5rem; background: #2563eb; padding: .5rem .9rem; color: #fff; font-size: .82rem; font-weight: 650; cursor: pointer; }
+.catalog-page .product-fields .select-menu { width: 100%; }
+.catalog-page .product-form button.select-menu-trigger { width: 100%; min-height: 2.55rem; height: 2.55rem; border: 1px solid #dbe3ef; border-radius: .5rem; background: #fff; padding: .5rem .7rem; color: #0f172a; font-size: .85rem; font-weight: 400; text-align: left; }
+.catalog-page .product-form .select-menu-popover { z-index: 50; }
+.catalog-page .product-form .select-menu-search { width: auto; min-height: 0; height: auto; border: 0; border-radius: 0; background: transparent; padding: 0; font-size: .875rem; box-shadow: none; }
 .catalog-page .product-form button[type="button"] { border: 1px solid #dbe3ef; background: white; color: #334155; }
 .catalog-page :is(input, select, button):focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 .catalog-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .8rem; }
@@ -49,9 +53,9 @@
 .catalog-search input::placeholder { color: #94a3b8; }
 .catalog-search button { display: grid; width: 2rem; height: 2rem; place-items: center; border: 0; background: transparent; color: #64748b; cursor: pointer; }
 .catalog-search button svg { width: .9rem; height: .9rem; }
-.catalog-select { min-width: 8.8rem; padding: 0 .65rem; }
-.catalog-select select { width: 100%; appearance: none; border: 0; outline: none !important; background: transparent; padding: .5rem 1.3rem .5rem 0; color: #334155; font-size: .8rem; cursor: pointer; }
-.catalog-select > svg { position: absolute; right: .6rem; width: .85rem; height: .85rem; pointer-events: none; }
+.catalog-select { position: relative; min-width: 8.8rem; }
+.catalog-select .catalog-filter-trigger { min-height: 2.55rem; height: 2.55rem; border: 0; border-radius: .55rem; background: white; padding: .5rem .75rem; color: #334155; font-size: .8rem; }
+.catalog-select .select-menu-popover { min-width: 13rem; }
 .catalog-loading { display: flex; align-items: center; gap: .6rem; border: 1px solid #e2e8f0; border-radius: .75rem; background: white; padding: 1.25rem; color: #64748b; font-size: .85rem; }
 .catalog-loading svg, .spinning { width: 1rem; height: 1rem; animation: catalog-spin 1s linear infinite; }
 @keyframes catalog-spin { to { transform: rotate(360deg); } }

@@ -9,6 +9,7 @@ import { toApiError } from '../../api/client'
 import type { Product } from '../../services/products'
 import Button from '../../components/ui/Button'
 import TextField from '../../components/ui/TextField'
+import SelectMenu from '../../components/ui/SelectMenu'
 import { validateStockIn } from './validateStockIn'
 import type { StockInErrors } from './validateStockIn'
 import { loadStockInSubmission, prepareStockInSubmission, saveStockInSubmission } from './stockInSubmission'
@@ -171,12 +172,9 @@ export default function StockInPage() {
             {productsState.status === 'ready' && products.length > 0 && (
               <form onSubmit={handleSubmit} noValidate>
                 <fieldset disabled={submitting} className="space-y-5 disabled:opacity-70">
-                  <div><label htmlFor="stock-in-product" className="mb-2 block text-sm font-semibold">Product <span aria-hidden="true" className="text-danger">*</span></label>
-                    <select id="stock-in-product" required value={productId} aria-invalid={!!errors.product_id} aria-describedby={errors.product_id ? 'stock-in-product-error' : undefined}
-                      className="h-12 w-full rounded-xl border border-line bg-white px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                      onChange={(event) => { setProductId(event.target.value); setErrors((current) => ({ ...current, product_id: undefined })); setReceipt(null) }}>
-                      <option value="">Choose a product to receive</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} · {product.sku}</option>)}
-                    </select>{errors.product_id && <p id="stock-in-product-error" className="mt-2 text-sm text-danger">{errors.product_id}</p>}
+                  <div><label className="mb-2 block text-sm font-semibold">Product <span aria-hidden="true" className="text-danger">*</span></label>
+                    <SelectMenu id="stock-in-product" name="product_id" label="Product" required value={productId} placeholder="Choose a product to receive" invalid={!!errors.product_id} describedBy={errors.product_id ? 'stock-in-product-error' : undefined} searchable options={[{ value: '', label: 'Choose a product to receive' }, ...products.map((product) => ({ value: String(product.id), label: product.name, description: product.sku }))]} onChange={(value) => { setProductId(value); setErrors((current) => ({ ...current, product_id: undefined })); setReceipt(null) }} />
+                    {errors.product_id && <p id="stock-in-product-error" className="mt-2 text-sm text-danger">{errors.product_id}</p>}
                   </div>
                   {selectedProduct ? <div className="flex items-center justify-between rounded-xl border border-blue-100 bg-blue-50/70 p-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-muted">Current available stock</p><p className="mt-1 font-semibold text-ink">{selectedProduct.name}</p><p className="mt-0.5 text-xs text-muted">SKU {selectedProduct.sku}</p></div><div className="text-right"><p className="text-2xl font-bold tabular-nums text-primary">{selectedProduct.quantity}</p><p className="text-xs text-muted">units</p></div></div> : <div className="flex items-center gap-3 rounded-xl border border-dashed border-line bg-page p-4 text-sm text-muted"><Search className="h-5 w-5 shrink-0" aria-hidden="true" />Product stock details will appear here when selected.</div>}
                   <TextField label="Quantity received" icon={ArrowDownToLine} type="text" inputMode="numeric" required placeholder="Enter units received" value={quantity} error={errors.quantity} onChange={(event) => { setQuantity(event.target.value); setErrors((current) => ({ ...current, quantity: undefined })) }} />
