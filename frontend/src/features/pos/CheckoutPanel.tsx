@@ -1,3 +1,4 @@
+import { Banknote, CreditCard, Landmark } from 'lucide-react'
 import Button from '../../components/ui/Button.tsx'
 import { cartTotalCents, formatCents, priceToCents } from './cart.ts'
 import type { Cart } from './cart.ts'
@@ -16,10 +17,10 @@ interface CheckoutPanelProps {
   completedSale: Sale | null
 }
 
-const paymentMethods: Array<{ value: PaymentMethod; label: string }> = [
-  { value: 'CASH', label: 'Cash' },
-  { value: 'CARD', label: 'Card' },
-  { value: 'OTHER', label: 'Other' },
+const paymentMethods: Array<{ value: PaymentMethod; label: string; icon: typeof Banknote }> = [
+  { value: 'CASH', label: 'Cash', icon: Banknote },
+  { value: 'CARD', label: 'Card', icon: CreditCard },
+  { value: 'OTHER', label: 'Other', icon: Landmark },
 ]
 
 /** Checkout controls and the authoritative receipt returned by Laravel. */
@@ -40,8 +41,8 @@ export default function CheckoutPanel({
   const disabled = !cartHasItems || !paymentMethod || invalidQuantity || submitting || outcomeUncertain
 
   return (
-    <section aria-labelledby="pos-checkout-heading" className="rounded-2xl border border-line bg-white p-5 shadow-sm">
-      <h2 id="pos-checkout-heading" className="text-xl font-bold">Checkout</h2>
+    <section aria-labelledby="pos-checkout-heading" className="rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
+      <h2 id="pos-checkout-heading" className="text-lg font-bold">Checkout</h2>
 
       {completedSale ? (
         <div role="status" aria-label="Sale completed" className="mt-4 space-y-4 rounded-xl border border-green-200 bg-green-50 p-4">
@@ -69,7 +70,7 @@ export default function CheckoutPanel({
             <legend className="mb-2 text-sm font-semibold">Payment method</legend>
             <div className="grid grid-cols-3 gap-2">
               {paymentMethods.map((method) => (
-                <label key={method.value} className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-semibold ${
+              <label key={method.value} className={`flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3 text-xs font-semibold transition ${
                   paymentMethod === method.value ? 'border-primary bg-blue-50 text-primary' : 'border-line'
                 }`}>
                   <input
@@ -79,7 +80,9 @@ export default function CheckoutPanel({
                     checked={paymentMethod === method.value}
                     onChange={() => onPaymentMethodChange(method.value)}
                     aria-label={method.label}
+                    className="sr-only"
                   />
+                  <method.icon aria-hidden="true" className="h-5 w-5" />
                   {method.label}
                 </label>
               ))}
@@ -87,10 +90,10 @@ export default function CheckoutPanel({
           </fieldset>
 
           <div className="mt-5 flex items-center justify-between border-t border-line pt-4 text-lg font-bold">
-            <span>Order total</span>
-            <span>{formatCents(previewTotal)}</span>
+            <span>Estimated total</span>
+            <span className="text-xl text-primary">${formatCents(previewTotal)}</span>
           </div>
-          <p className="mt-2 text-xs text-muted">Laravel calculates the final prices and total when the sale is saved.</p>
+          <p className="mt-2 text-xs text-muted">Final prices and total are confirmed when the sale is saved.</p>
 
           {outcomeUncertain && (
             <div role="alert" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
@@ -113,7 +116,7 @@ export default function CheckoutPanel({
           )}
 
           <div className="mt-5">
-            <Button fullWidth loading={submitting} disabled={disabled} onClick={onCompleteSale}>
+            <Button fullWidth loading={submitting} disabled={disabled} onClick={onCompleteSale} className="min-h-12">
               {submitting ? 'Completing sale…' : 'Complete Sale'}
             </Button>
           </div>

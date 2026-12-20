@@ -84,13 +84,17 @@ export default function PosPage({ productApi = productsApi, checkoutApi = salesA
   }
 
   return (
-    <section aria-label="Point of sale" className="space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold">Point of sale</h1>
-        <p className="mt-2 text-muted">Find products, prepare the cart, and complete the sale.</p>
+    <section aria-label="Point of sale" className="mx-auto max-w-[1500px] space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Store checkout</p>
+          <h1 aria-label="Point of sale" className="mt-1 text-3xl font-bold tracking-tight">POS</h1>
+          <p className="mt-1 text-sm text-muted">Process sales quickly and easily.</p>
+        </div>
+        <div className="rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-primary">Products · Cart · Payment</div>
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(20rem,0.9fr)]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(21rem,.85fr)]">
         <ProductSearchPanel
           input={search.input}
           onInputChange={search.setInput}
@@ -99,7 +103,7 @@ export default function PosPage({ productApi = productsApi, checkoutApi = salesA
           addingDisabled={submitting || checkoutUncertain}
           onAdd={(product) => updateCart((current) => addProduct(current, product))}
         />
-        <div className="space-y-6">
+        <div className="space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:overscroll-contain xl:pb-1">
           <CartPanel
             cart={cart}
             disabled={submitting || checkoutUncertain}

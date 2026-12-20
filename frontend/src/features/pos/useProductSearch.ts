@@ -36,14 +36,14 @@ export function useProductSearch(
   const { term, error: validationError } = validateProductSearch(input)
 
   useEffect(() => {
-    if (validationError || !term) return
+    if (validationError) return
 
     const controller = new AbortController()
     const { signal } = controller
 
     // A short delay avoids a request for every keystroke while preserving responsive search.
     const timeout = window.setTimeout(() => {
-      api.list(signal, term).then((products) => {
+      api.list(signal, term || undefined).then((products) => {
         if (!signal.aborted) setResult({ status: 'ready', term, attempt, products })
       }).catch((cause: unknown) => {
         if (signal.aborted) return
@@ -72,7 +72,6 @@ export function useProductSearch(
 
   let state: ProductSearchState
   if (validationError) state = { status: 'invalid', term, message: validationError }
-  else if (!term) state = { status: 'idle', term: '' }
   else if (result?.term === term && result.attempt === attempt) {
     state = result.status === 'ready'
       ? { status: 'ready', term, products: result.products ?? [] }

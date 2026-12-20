@@ -42,9 +42,9 @@ export default function CartPanel({
   }
 
   return (
-    <section aria-labelledby="pos-cart-heading" className="rounded-2xl border border-line bg-white p-5 shadow-sm">
+    <section aria-labelledby="pos-cart-heading" className="rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 id="pos-cart-heading" className="text-xl font-bold">Cart</h2>
+        <div><h2 id="pos-cart-heading" className="text-lg font-bold">Current cart <span className="ml-1 text-sm font-medium text-muted">({cart.length})</span></h2><p className="mt-1 text-xs text-muted">Review items and quantities</p></div>
         <button type="button" onClick={() => {
           updateQuantityDrafts({})
           onClear()
@@ -55,7 +55,7 @@ export default function CartPanel({
       </div>
 
       {cart.length === 0 ? (
-        <p role="status" className="rounded-xl bg-page px-4 py-6 text-center text-sm text-muted">Your cart is empty.</p>
+        <p role="status" className="rounded-xl border border-dashed border-line bg-page px-4 py-8 text-center text-sm text-muted">Your cart is empty. Choose a product to get started.</p>
       ) : (
         <ul className="divide-y divide-line">
           {cart.map((line) => {
@@ -63,11 +63,11 @@ export default function CartPanel({
             const draftIsInvalid = draft !== undefined
               && (!/^\d+$/.test(draft) || !Number.isSafeInteger(Number(draft)) || Number(draft) < 1)
             return (
-              <li key={line.productId} className="space-y-3 py-4 first:pt-0 last:pb-0">
+              <li key={line.productId} className="space-y-2.5 py-3 first:pt-0 last:pb-0">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="font-semibold">{line.name}</h3>
-                    <p className="mt-1 text-sm text-muted">Unit price: {formatCents(line.unitPriceCents)}</p>
+                    <h3 className="text-sm font-semibold">{line.name}</h3>
+                    <p className="mt-1 text-xs text-muted">${formatCents(line.unitPriceCents)} each</p>
                   </div>
                   <button type="button" onClick={() => {
                     const next = { ...quantityDrafts }
@@ -123,7 +123,7 @@ export default function CartPanel({
         <span>Cart total</span>
         <span>{formatCents(cartTotalCents(cart))}</span>
       </div>
-      <p className="mt-2 text-xs text-muted">Final prices and totals are calculated by Laravel during checkout.</p>
+      <p className="mt-2 text-xs text-muted">Final prices and totals are confirmed during checkout.</p>
     </section>
   )
 }
