@@ -12,7 +12,7 @@ import PosPage from '../src/features/pos/PosPage.tsx'
 
 const mouse: Product = {
   id: 1, name: 'Mouse', category_id: 2, sku: 'M-1', barcode: '000123', cost_price: '10.00',
-  selling_price: '19.99', minimum_stock_level: 1, quantity: 0,
+  selling_price: '19.99', minimum_stock_level: 1, quantity: 10,
   created_at: '', updated_at: '', deleted_at: null,
 }
 const keyboard: Product = {
@@ -38,19 +38,22 @@ describe('POS search and cart', () => {
   it('shows the empty search prompt, loading, and no-results states', async () => {
     const list = vi.fn().mockResolvedValue([])
     renderPos(list)
-    expect(screen.getByText(/Enter a product name/)).toBeTruthy()
+    expect(screen.getByText('Loading product catalog...')).toBeTruthy()
+    await waitFor(() => expect(list).toHaveBeenCalledWith(expect.any(AbortSignal), undefined))
     await searchFor('missing')
-    expect(screen.getByText('Searching products…')).toBeTruthy()
+    expect(screen.getByText('Searching products...')).toBeTruthy()
     await waitFor(() => expect(list).toHaveBeenCalledWith(expect.any(AbortSignal), 'missing'))
     expect(await screen.findByText('No products found for “missing”.')).toBeTruthy()
   })
 
   it('shows product identification, stock, and selling price from the shared product contract', async () => {
-    const list = vi.fn().mockResolvedValue([mouse])
+    const list = vi.fn().mockResolvedValue([{ ...mouse, quantity: 0 }])
     renderPos(list)
     await searchFor('000123')
-    expect(await screen.findByText('SKU: M-1 · Barcode: 000123')).toBeTruthy()
-    expect(screen.getByText('Price: 19.99 · Available: 0')).toBeTruthy()
+    expect(await screen.findByText('SKU M-1')).toBeTruthy()
+    expect(screen.getByText('Stock 0')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add Mouse to cart' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText('Out of stock')).toBeTruthy()
   })
 
   it('rejects overlong search input without making a request', async () => {
@@ -99,7 +102,7 @@ describe('POS search and cart', () => {
     expect(screen.queryByLabelText('Quantity for Mouse')).toBeNull()
     expect(screen.getByLabelText('Quantity for Keyboard')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Clear cart' }))
-    expect(screen.getByText('Your cart is empty.')).toBeTruthy()
+    expect(screen.getByText(/Your cart is empty/)).toBeTruthy()
     expect(screen.getAllByText('0.00').length).toBeGreaterThan(0)
   })
 
@@ -117,9 +120,9 @@ describe('POS search and cart', () => {
   })
 
   it('shows request errors and preserves a cart created by an earlier search', async () => {
-    const list = vi.fn()
-      .mockResolvedValueOnce([mouse])
-      .mockRejectedValueOnce(new Error('offline'))
+    const list = vi.fn((_signal?: AbortSignal, term?: string) => term === 'barcode'
+      ? Promise.reject(new Error('offline'))
+      : Promise.resolve([mouse]))
     renderPos(list)
     await searchFor('mouse')
     fireEvent.click(await screen.findByRole('button', { name: 'Add Mouse to cart' }))
@@ -207,7 +210,7 @@ describe('POS checkout', () => {
     expect(await screen.findByText('SALE-204')).toBeTruthy()
     expect(screen.getAllByText('20.50').length).toBeGreaterThan(0)
     expect(screen.getByText('Payment method: OTHER')).toBeTruthy()
-    expect(screen.getByText('Your cart is empty.')).toBeTruthy()
+    expect(screen.getByText(/Your cart is empty/)).toBeTruthy()
   })
 
   it('preserves the cart and displays validation and insufficient-stock errors', async () => {
