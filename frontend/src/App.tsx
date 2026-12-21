@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import SetupOwnerPage from './features/auth/SetupOwnerPage'
 import LoginPage from './features/auth/LoginPage'
-import DashboardPlaceholder from './features/dashboard/DashboardPlaceholder'
+import Dashboard from './features/dashboard/Dashboard'
 import CreateEmployeePage from './features/users/CreateEmployeePage'
 import StockInPage from './features/inventory/StockInPage'
 import StockOutPage from './features/inventory/StockOutPage'
@@ -42,7 +42,7 @@ export default function App() {
         <Route path="/setup" element={<SetupRoute />} />
         <Route path="/login" element={<LoginRoute />} />
         <Route element={<AuthenticatedLayout />}>
-          <Route path="/dashboard" element={<DashboardPlaceholder />} />
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/products" element={<CatalogPage />} />
           <Route path="/pos" element={<PosPage />} />
