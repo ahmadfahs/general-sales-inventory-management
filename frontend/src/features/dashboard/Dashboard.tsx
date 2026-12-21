@@ -117,9 +117,6 @@ function Dashboard() {
   useEffect(() => {
     let cancelled = false
 
-    setSummaryLoading(true)
-    setSummaryError('')
-
     getDashboardSummary(appliedStartDate, appliedEndDate)
       .then((data) => {
         if (!cancelled) setSummary(data)
@@ -144,9 +141,6 @@ function Dashboard() {
   // Recent sales
   useEffect(() => {
     let cancelled = false
-
-    setRecentSalesLoading(true)
-    setRecentSalesError('')
 
     getRecentSales()
       .then((data) => {
@@ -173,9 +167,6 @@ function Dashboard() {
   useEffect(() => {
     let cancelled = false
 
-    setBestSellingLoading(true)
-    setBestSellingError('')
-
     getBestSellingProducts()
       .then((data) => {
         if (!cancelled) setBestSellingProducts(data)
@@ -200,9 +191,6 @@ function Dashboard() {
   // Low-stock products
   useEffect(() => {
     let cancelled = false
-
-    setLowStockLoading(true)
-    setLowStockError('')
 
     getLowStockProducts()
       .then((data) => {
