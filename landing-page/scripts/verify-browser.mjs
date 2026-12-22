@@ -116,7 +116,7 @@ async function verifyViewport(browser, url, width) {
       const header = await page.locator('.site-header').boundingBox()
       assert.ok(target.y >= header.height - 1, `Header covers #${id} at ${width}px`)
     }
-    // Every thumbnail opens the same unaltered image, including the unfinished Dashboard.
+    // Every thumbnail opens the same unaltered image, including the Dashboard report.
     const captures = page.locator('button.capture')
     assert.equal(await captures.count(), 4)
     for (const button of await captures.all()) {
@@ -126,7 +126,7 @@ async function verifyViewport(browser, url, width) {
       const fits = await image.evaluate(img => {
         const rect = img.getBoundingClientRect()
         const caption = img.closest('figure').querySelector('figcaption').getBoundingClientRect()
-        return img.naturalWidth === 1360 && rect.height > 0 && caption.top >= rect.bottom - 1 &&
+        return img.naturalWidth === 2160 && rect.height > 0 && caption.top >= rect.bottom - 1 &&
           Math.abs(rect.height - rect.width * img.naturalHeight / img.naturalWidth) < 1
       })
       assert.ok(fits, `Screenshot distorted or caption overlaps at ${width}px`)
@@ -141,6 +141,9 @@ async function verifyViewport(browser, url, width) {
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'hidden' })
       assert.ok(await button.evaluate(el => document.activeElement === el))
+      await button.click()
+      await dialog.getByRole('button', { name: 'Close screenshot' }).click()
+      await dialog.waitFor({ state: 'hidden' })
     }
 
     await page.getByRole('link', { name: 'Back to top' }).click()

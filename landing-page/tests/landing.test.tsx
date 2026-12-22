@@ -23,7 +23,7 @@ describe('public landing page', () => {
     render(<App />)
     const gallery = screen.getByRole('region', { name: 'A closer look at your store.' })
     const figures = within(gallery).getAllByRole('figure')
-    const titles = ['Point of sale (POS)', 'Inventory management', 'DashboardUnfinished']
+    const titles = ['Point of sale (POS)', 'Inventory management', 'Dashboard']
     expect(figures).toHaveLength(titles.length)
     figures.forEach((figure, index) => {
       const image = within(figure).getByRole('img', { name: /.+/ })
@@ -36,10 +36,10 @@ describe('public landing page', () => {
     })
   })
 
-  it('labels the combined Dashboard as unfinished and shows a current catalog preview', () => {
+  it('describes Dashboard sales and inventory summaries and shows a current catalog preview', () => {
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: /Dashboard and business summaries Unfinished/i })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /^Dashboard and business summaries$/i })).toBeTruthy()
     expect(screen.getByRole('img', { name: /products screen/i })).toBeTruthy()
     expect(screen.getByText(/Fictional store data/)).toBeTruthy()
   })
@@ -96,10 +96,10 @@ describe('store screenshots', () => {
     for (const image of images) expect(image.getAttribute('src')).toMatch(/\.png$/)
   })
 
-  it('identifies the original Dashboard placeholder in the screenshot and viewer', () => {
+  it('identifies the Dashboard report in the screenshot and viewer', () => {
     render(<App />)
-    const button = screen.getByRole('button', { name: /enlarge Dashboard .*unfinished/i })
-    expect(within(button).getByRole('img').getAttribute('alt')).toMatch(/temporary placeholder/i)
-    expect(button.nextElementSibling?.getAttribute('aria-label')).toBe('Dashboard (unfinished)')
+    const button = screen.getByRole('button', { name: /^Enlarge Dashboard screenshot$/i })
+    expect(within(button).getByRole('img').getAttribute('alt')).toMatch(/sales trend.*payment methods.*recent sales/i)
+    expect(button.nextElementSibling?.getAttribute('aria-label')).toBe('Dashboard')
   })
 })
