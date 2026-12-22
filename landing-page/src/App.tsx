@@ -79,9 +79,9 @@ export default function App() {
                 </div>
               )
             })}
-            <div className="planned-row">
-              <span className="planned-icon"><ChartNoAxesCombined size={20} aria-hidden="true" /></span>
-              <div><h3>Dashboard and business summaries <span>Unfinished</span></h3><p>Sales and inventory summaries are in development.</p></div>
+            <div className="dashboard-row">
+              <span className="dashboard-icon"><ChartNoAxesCombined size={20} aria-hidden="true" /></span>
+              <div><h3>Dashboard and business summaries</h3><p>Review sales trends by date range and identify products running low on stock.</p></div>
             </div>
           </div>
         </section>

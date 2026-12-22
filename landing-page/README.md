@@ -1,6 +1,6 @@
 # Store Management landing page
 
-SCRUM-55 introduces the General Sales & Inventory Management System and shows the current catalog, inventory, and sales workflows. The combined Dashboard is marked unfinished. The site runs independently from the authenticated application and uses fictional data for its previews.
+SCRUM-55 introduces the General Sales & Inventory Management System and shows the current catalog, inventory, and sales workflows. Dashboard & Reports shows sales trends, payment totals, low stock, top sellers and recent sales. The site runs independently from the authenticated application and uses fictional data for its previews.
 
 ## Run locally
 
@@ -31,7 +31,7 @@ The browser check uses installed Google Chrome by default. Set `BROWSER_EXECUTAB
 ## Update content and assets
 
 - Edit `src/content.ts` for navigation labels, capabilities, and workflow steps.
-- The screenshots in `src/screens/` show the original React frontend from commit `cc76557` with fictional data. They were captured at 1360 px wide on `/products`, `/pos`, `/inventory/stock-in` and `/dashboard`. The Dashboard is the current placeholder. Replace that capture and its unfinished labels when the feature ships.
+- The screenshots in `src/screens/` show the original React frontend from commit `39c3dfb` with fictional API responses in an isolated browser. They were captured at 1440 CSS pixels wide (2160 image pixels) on `/products`, `/pos`, `/inventory/stock-in` and `/dashboard`. The Dashboard uses This Week, May 11–17, 2026. Its sales trend, payment breakdown and product rankings use the same fictional transactions. The Returns Summary panel reflects the application’s own availability notice.
 - Use only fictional data when refreshing the screenshots. Update the matching alt text, dimensions and captions in `src/components/ProductPreviews.tsx`.
 - Edit `src/App.tsx` for section headings and overview copy, and `src/index.css` for layout, design tokens, and reduced-motion behavior.
 - Edit `index.html` for search and sharing metadata. The favicon and share image live in `public/`. When you replace the share image, keep it at 1200 × 630 or update its metadata and browser assertions.
